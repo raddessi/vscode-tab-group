@@ -72,6 +72,66 @@ describe('WorkspaceStateStore', () => {
     ).toBeUndefined();
   });
 
+  describe('nested groups', () => {
+    function createNestedState(
+      overrides: { parentId?: unknown; tabGroupId?: unknown; tabId?: string } = {},
+    ) {
+      return [
+        {
+          type: TreeItemType.Group,
+          id: 'parent',
+          parentId: null,
+          colorId: 'charts.blue',
+          label: 'Parent',
+          collapsed: false,
+          children: [
+            {
+              type: TreeItemType.Group,
+              id: 'child',
+              parentId: 'parentId' in overrides ? overrides.parentId : 'parent',
+              colorId: 'charts.red',
+              label: 'Child',
+              collapsed: true,
+              children: [
+                {
+                  type: TreeItemType.Tab,
+                  groupId: 'tabGroupId' in overrides ? overrides.tabGroupId : 'child',
+                  id: overrides.tabId ?? 'nested-tab',
+                },
+              ],
+            },
+            { type: TreeItemType.Tab, groupId: 'parent', id: 'parent-tab' },
+          ],
+        },
+      ];
+    }
+
+    test('loads a nested state', () => {
+      const state = createNestedState();
+
+      expect(createStore(state).load()).toEqual(state);
+    });
+
+    test('loads a nested group without a parent id', () => {
+      const state = createNestedState({ parentId: undefined });
+
+      expect(createStore(state).load()).toEqual(state);
+    });
+
+    test('rejects a nested group whose parent id differs from its position', () => {
+      expect(createStore(createNestedState({ parentId: 'elsewhere' })).load()).toBeUndefined();
+      expect(createStore(createNestedState({ parentId: null })).load()).toBeUndefined();
+    });
+
+    test('rejects a nested tab whose group id differs from its position', () => {
+      expect(createStore(createNestedState({ tabGroupId: 'parent' })).load()).toBeUndefined();
+    });
+
+    test('rejects an id used at two depths', () => {
+      expect(createStore(createNestedState({ tabId: 'parent-tab' })).load()).toBeUndefined();
+    });
+  });
+
   test('filters invalid recent tab entries at the storage boundary', () => {
     expect(createStore(['first', 42, null, 'second']).loadRecentTabs()).toEqual([
       'first',

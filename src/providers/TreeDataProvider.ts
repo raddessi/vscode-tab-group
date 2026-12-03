@@ -76,16 +76,18 @@ export class TreeDataProvider
       return null;
     }
 
+    const containerId = element && isGroup(element) ? element.id : null;
     if (this.viewMode === 'tree') {
-      return element && isGroup(element)
-        ? createFileTree(element.children, tab => this.getTabPath(tab), element.id)
-        : this.createRootTree(children);
+      return this.createContainerTree(children, containerId);
     }
 
     if (this.sortMode && children.length > 0) {
-      const groupId = isGroup(children[0]) ? null : children[0].groupId;
       const slottedChildren: Array<TreeElement> = children.slice(0);
-      slottedChildren.push({ type: TreeItemType.Slot, index: children.length, groupId });
+      slottedChildren.push({
+        type: TreeItemType.Slot,
+        index: children.length,
+        groupId: containerId,
+      });
       return slottedChildren;
     }
 
@@ -232,6 +234,10 @@ export class TreeDataProvider
         return; // should not have slot in group mode
       }
 
+      const draggedGroups = draggeds.filter(isGroup);
+      if (draggedGroups.length > 0 && !this.treeState.nestGroups(target, draggedGroups)) {
+        return;
+      }
       this.doHandleGrouping(target, draggeds.filter<Tab>(isTab));
     }
 
@@ -251,6 +257,9 @@ export class TreeDataProvider
   }
 
   private doHandleGrouping(target: Tab | Group | undefined, tabs: Tab[]) {
+    if (tabs.length === 0) {
+      return;
+    }
     if (target === undefined) {
       this.treeState.removeTabsFromGroup(tabs, true);
     } else {
@@ -350,6 +359,10 @@ export class TreeDataProvider
     return this.treeState.getState();
   }
 
+  public getDescendantTabs(group: Group): Tab[] {
+    return this.treeState.getDescendantTabs(group);
+  }
+
   public removeFromGroup(tab: Tab) {
     this.treeState.removeTabsFromGroup([tab]);
     this.triggerStateChange();
@@ -393,7 +406,7 @@ export class TreeDataProvider
   public sortTabs(direction: TabSortDirection, group?: Group): boolean {
     const directionChanged = this.setNextGroupSortDirection(direction, group);
     const tabs = group
-      ? this.treeState.getGroup(group.id)?.children
+      ? this.treeState.getGroup(group.id)?.children.filter(isTab)
       : this.getLeafNodes(this.treeState.getState());
     if (!tabs) {
       if (directionChanged) {
@@ -414,15 +427,15 @@ export class TreeDataProvider
             compareTabSortKeys(sortKeys.get(leftTab.id)!, sortKeys.get(rightTab.id)!, direction),
           )
       : false;
-    const groupsChanged =
-      !group &&
-      this.treeState.sortGroups((leftGroup, rightGroup) =>
+    const groupsChanged = this.treeState.sortGroups(
+      (leftGroup, rightGroup) =>
         compareSortStrings(
           this.getGroupSortLabel(leftGroup),
           this.getGroupSortLabel(rightGroup),
           direction,
         ),
-      );
+      group?.id,
+    );
     if (changed || groupsChanged) {
       this.triggerStateChange();
     } else if (directionChanged) {
@@ -519,8 +532,16 @@ export class TreeDataProvider
     }
   }
 
-  private createRootTree(children: Array<Tab | Group>): Array<TreeElement> {
-    const fileTree = createFileTree(children.filter(isTab), tab => this.getTabPath(tab), null);
+  /** A container's groups in place, with its tabs arranged into folders by path. */
+  private createContainerTree(
+    children: Array<Tab | Group>,
+    containerId: string | null,
+  ): Array<TreeElement> {
+    const fileTree = createFileTree(
+      children.filter(isTab),
+      tab => this.getTabPath(tab),
+      containerId,
+    );
     const treeItems = [...children.filter(isGroup), ...fileTree].map(item => ({
       item,
       index: children.indexOf(isGroup(item) ? item : this.getFirstTab(item)),
@@ -553,7 +574,9 @@ export class TreeDataProvider
     }
 
     const group = this.treeState.getGroup(groupId);
-    return group ? createFileTree(group.children, tab => this.getTabPath(tab), group.id) : [];
+    return group
+      ? createFileTree(group.children.filter(isTab), tab => this.getTabPath(tab), group.id)
+      : [];
   }
 
   private findFileTreeFolder(items: readonly FileTreeItem[], folderId: string): Folder | undefined {

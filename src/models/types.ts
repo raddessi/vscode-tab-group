@@ -8,9 +8,12 @@ export const enum TreeItemType {
 export type Group = {
   readonly type: TreeItemType.Group;
   readonly id: string;
+  /** The containing group's id, or `null` for a group at the root. */
+  parentId: string | null;
   colorId: string;
   label: string;
-  children: Tab[];
+  /** Tabs and nested groups, in display order. */
+  children: Array<Tab | Group>;
   collapsed: boolean;
 };
 

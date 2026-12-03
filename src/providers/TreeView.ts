@@ -146,7 +146,11 @@ export class TabsView extends Disposable {
               return [item.savedTab];
             }
 
-            const liveTabs = isGroup(item) ? item.children : isTab(item) ? [item] : [];
+            const liveTabs = isGroup(item)
+              ? this.treeDataProvider.getDescendantTabs(item)
+              : isTab(item)
+                ? [item]
+                : [];
             return liveTabs.flatMap(tab =>
               getNativeTabs(tab).flatMap(nativeTab => {
                 const savedTab = toSavedTab(nativeTab);
@@ -188,7 +192,9 @@ export class TabsView extends Disposable {
           target ?? (selectedView.selection.length === 1 ? selectedView.selection[0] : undefined);
         const nativeTabs =
           selectedItem && isGroup(selectedItem)
-            ? selectedItem.children.flatMap(tab => getNativeTabs(tab))
+            ? this.treeDataProvider
+                .getDescendantTabs(selectedItem)
+                .flatMap(tab => getNativeTabs(tab))
             : selectedItem && isTab(selectedItem)
               ? getNativeTabs(selectedItem)
               : [];
@@ -340,7 +346,9 @@ export class TabsView extends Disposable {
 
     this._register(
       vscode.commands.registerCommand('tabsTreeView.group.close', (group: Group) =>
-        vscode.window.tabGroups.close(group.children.map((tab: Tab) => getNativeTabs(tab)).flat()),
+        vscode.window.tabGroups.close(
+          this.treeDataProvider.getDescendantTabs(group).flatMap(tab => getNativeTabs(tab)),
+        ),
       ),
     );
 
@@ -596,7 +604,7 @@ export class TabsView extends Disposable {
   }
 
   private async saveGroup(group: Group): Promise<void> {
-    await this.saveTabsAsGroup(group, group.children);
+    await this.saveTabsAsGroup(group, this.treeDataProvider.getDescendantTabs(group));
   }
 
   private async saveFolder(folder: Folder): Promise<void> {
@@ -738,9 +746,11 @@ export class TabsView extends Disposable {
       ? this.treeDataProvider.getGroup(savedGroup.sourceGroupId)
       : undefined;
     const retainedTabIds =
-      sourceGroup?.children.flatMap(tab =>
-        getNativeTabs(tab).some(nativeTab => toSavedTab(nativeTab) === undefined) ? [tab.id] : [],
-      ) ?? [];
+      sourceGroup?.children
+        .filter(isTab)
+        .flatMap(tab =>
+          getNativeTabs(tab).some(nativeTab => toSavedTab(nativeTab) === undefined) ? [tab.id] : [],
+        ) ?? [];
     const restoredGroup = this.treeDataProvider.restoreGroup(
       tabs,
       {
@@ -905,7 +915,17 @@ export class TabsView extends Disposable {
     }
 
     const group = this.treeDataProvider.getGroup(tab.groupId);
-    this.exclusiveHandle.run(() => selectTreeItem(view, tab, group?.collapsed ? group : undefined));
+    let hasCollapsedAncestor = false;
+    for (
+      let ancestor = group;
+      ancestor;
+      ancestor = this.treeDataProvider.getGroup(ancestor.parentId)
+    ) {
+      hasCollapsedAncestor ||= ancestor.collapsed;
+    }
+    this.exclusiveHandle.run(() =>
+      selectTreeItem(view, tab, hasCollapsedAncestor ? group : undefined),
+    );
   }
 
   private async setViewMode(view: vscode.TreeView<TreeElement>, viewMode: ViewMode): Promise<void> {
@@ -974,30 +994,27 @@ export class TabsView extends Disposable {
   }
 
   private mergeState(jsonItems: Array<Tab | Group>, nativeTabs: vscode.Tab[]): Array<Tab | Group> {
-    const mergedTabs: Array<Tab | Group> = [];
+    // Keeps persisted items whose native tabs are still open, consuming each matched native tab.
+    const mergeItems = (items: Array<Tab | Group>): Array<Tab | Group> => {
+      const merged: Array<Tab | Group> = [];
+      for (const item of items) {
+        if (isGroup(item)) {
+          const children = mergeItems(item.children);
+          if (children.length > 0) {
+            merged.push({ ...item, children });
+          }
+          continue;
+        }
 
-    for (const jsonItem of jsonItems) {
-      if (jsonItem.type === TreeItemType.Tab) {
-        const nativeTab = this.findCorrespondingTab(nativeTabs, jsonItem);
+        const nativeTab = this.findCorrespondingTab(nativeTabs, item);
         if (nativeTab) {
-          mergedTabs.push(this.withNormalizedTabId(jsonItem, nativeTab));
+          merged.push(this.withNormalizedTabId(item, nativeTab));
           nativeTabs = this.removeNativeTab(nativeTabs, nativeTab);
         }
-      } else {
-        const children: Tab[] = [];
-        jsonItem.children.forEach(tab => {
-          const nativeTab = this.findCorrespondingTab(nativeTabs, tab);
-          if (nativeTab) {
-            children.push(this.withNormalizedTabId(tab, nativeTab));
-            nativeTabs = this.removeNativeTab(nativeTabs, nativeTab);
-          }
-        });
-
-        if (children.length > 0) {
-          mergedTabs.push({ ...jsonItem, children });
-        }
       }
-    }
+      return merged;
+    };
+    const mergedTabs = mergeItems(jsonItems);
 
     const tabMap: Record<string, Tab> = {}; // if there are same resources in multiple tab group, add only one
     nativeTabs.forEach(tab => {
@@ -1016,9 +1033,9 @@ export class TabsView extends Disposable {
   }
 
   private saveState(state: Array<Tab | Group>): void {
-    const snapshot = state.map(item =>
-      isGroup(item) ? { ...item, children: item.children.map(tab => ({ ...tab })) } : { ...item },
-    );
+    const copyItem = (item: Tab | Group): Tab | Group =>
+      isGroup(item) ? { ...item, children: item.children.map(copyItem) } : { ...item };
+    const snapshot = state.map(copyItem);
     void setContext(ContextKeys.HasGroups, snapshot.some(isGroup));
     void this.persist(
       () => this.workspaceStateStore.save(snapshot),

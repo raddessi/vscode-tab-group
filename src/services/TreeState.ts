@@ -8,32 +8,45 @@ export class TreeState {
   private groupMap: Record<string, Group> = {};
   private tabMap: Record<string, Tab> = {};
 
+  /**
+   * Replaces the tree. Each item's `groupId` or `parentId` is set from its position, which also
+   * accepts state persisted before groups could nest.
+   */
   public setState(state: Array<Tab | Group>) {
     this.root = state;
     this.tabMap = {};
     this.groupMap = {};
-    for (const item of this.root) {
-      if (item.type === TreeItemType.Tab) {
+    this.indexItems(this.root, null);
+  }
+
+  private indexItems(items: Array<Tab | Group>, containerId: string | null) {
+    for (const item of items) {
+      if (isTab(item)) {
+        item.groupId = containerId;
         this.tabMap[item.id] = item;
-      } else {
-        this.groupMap[item.id] = item;
-        for (const child of item.children) {
-          this.tabMap[child.id] = child;
-        }
+        continue;
       }
+      item.parentId = containerId;
+      this.groupMap[item.id] = item;
+      this.indexItems(item.children, item.id);
     }
   }
 
   public getState(): Array<Tab | Group> {
-    this.removeEmptyGroups();
+    this.removeEmptyGroups(this.root);
     return this.root;
   }
 
-  private removeEmptyGroups() {
-    for (let index = this.root.length - 1; index >= 0; index--) {
-      const item = this.root[index];
-      if (isGroup(item) && item.children.length === 0) {
-        this.root.splice(index, 1);
+  /** Removes every group, at any depth, that has no tab beneath it. */
+  private removeEmptyGroups(items: Array<Tab | Group>) {
+    for (let index = items.length - 1; index >= 0; index--) {
+      const item = items[index];
+      if (!isGroup(item)) {
+        continue;
+      }
+      this.removeEmptyGroups(item.children);
+      if (item.children.length === 0) {
+        items.splice(index, 1);
         delete this.groupMap[item.id];
       }
     }
@@ -41,7 +54,7 @@ export class TreeState {
 
   getChildren(element?: Tab | Group): Array<Tab | Group> | null {
     if (!element) {
-      this.removeEmptyGroups();
+      this.removeEmptyGroups(this.root);
       return this.root;
     }
     if (element.type === TreeItemType.Tab) {
@@ -50,40 +63,76 @@ export class TreeState {
     return element.children;
   }
 
-  getParent(element: Tab | Group) {
-    if (element.type === TreeItemType.Group || element.groupId === null) {
-      return undefined;
+  getParent(element: Tab | Group): Group | undefined {
+    const containerId = this.getContainerId(element);
+    return containerId === null ? undefined : this.groupMap[containerId];
+  }
+
+  /** Every tab beneath the group, at any depth, in display order. */
+  public getDescendantTabs(group: Group): Tab[] {
+    return group.children.flatMap(child =>
+      isTab(child) ? [child] : this.getDescendantTabs(child),
+    );
+  }
+
+  private getContainerId(item: Tab | Group): string | null {
+    return isGroup(item) ? item.parentId : item.groupId;
+  }
+
+  private getContainer(containerId: string | null): Array<Tab | Group> {
+    return containerId === null ? this.root : this.groupMap[containerId].children;
+  }
+
+  private setContainerId(item: Tab | Group, containerId: string | null) {
+    if (isGroup(item)) {
+      item.parentId = containerId;
+    } else {
+      item.groupId = containerId;
     }
-
-    return this.groupMap[element.groupId];
   }
 
-  private insertTabToGroup(tab: Tab, group: Group, index?: number) {
-    tab.groupId = group.id;
-    group.children.splice(index ?? group.children.length, 0, tab);
+  /** Detaches the item from its container, leaving it ready to be inserted elsewhere. */
+  private detach(item: Tab | Group) {
+    safeRemove(this.getContainer(this.getContainerId(item)), item);
+    this.setContainerId(item, null);
   }
 
-  private insertTabToRoot(tab: Tab, index?: number) {
-    tab.groupId = null;
-    this.root.splice(index ?? this.root.length, 0, tab);
+  private insert(item: Tab | Group, containerId: string | null, index?: number) {
+    const container = this.getContainer(containerId);
+    this.setContainerId(item, containerId);
+    container.splice(index ?? container.length, 0, item);
   }
 
-  private removeTab(tab: Tab) {
-    const from = tab.groupId === null ? this.root : this.groupMap[tab.groupId].children;
-    safeRemove(from, tab);
-    tab.groupId = null;
+  private move(item: Tab | Group, containerId: string | null, index?: number) {
+    this.detach(item);
+    this.insert(item, containerId, index);
+  }
+
+  /** Whether `candidate` is `group` or lies anywhere beneath it. */
+  private isSelfOrDescendant(group: Group, candidate: Tab | Group): boolean {
+    let groupId = isGroup(candidate) ? candidate.id : candidate.groupId;
+    while (groupId !== null) {
+      if (groupId === group.id) {
+        return true;
+      }
+      groupId = this.groupMap[groupId]?.parentId ?? null;
+    }
+    return false;
   }
 
   private getUsedColorIds(): string[] {
     return Object.values(this.groupMap).map(group => group.colorId);
   }
 
-  private getDefaultGroupName(groupId?: string): string {
+  private getSiblingGroups(containerId: string | null, excludedGroupId?: string): Group[] {
+    return this.getContainer(containerId)
+      .filter(isGroup)
+      .filter(group => group.id !== excludedGroupId);
+  }
+
+  private getDefaultGroupName(containerId: string | null, groupId?: string): string {
     const usedNames = new Set(
-      this.root
-        .filter(isGroup)
-        .filter(group => group.id !== groupId)
-        .map(group => group.label.trim()),
+      this.getSiblingGroups(containerId, groupId).map(group => group.label.trim()),
     );
     let number = 1;
     while (usedNames.has(`Group ${number}`)) {
@@ -92,36 +141,83 @@ export class TreeState {
     return `Group ${number}`;
   }
 
+  private createGroup(
+    containerId: string | null,
+    {
+      id,
+      colorId,
+      label,
+      collapsed,
+    }: Partial<Pick<Group, 'id' | 'colorId' | 'label' | 'collapsed'>> = {},
+  ): Group {
+    const group: Group = {
+      type: TreeItemType.Group,
+      id: id ?? randomUUID(),
+      parentId: containerId,
+      colorId: colorId ?? getNextColorId(this.getUsedColorIds()),
+      label: label ?? this.getDefaultGroupName(containerId),
+      children: [],
+      collapsed: collapsed ?? false,
+    };
+    this.groupMap[group.id] = group;
+    return group;
+  }
+
   public group(target: Tab | Group, tabs: Tab[]) {
     if (tabs.length === 0) {
       return;
     }
 
     if (isGroup(target)) {
-      tabs.forEach(tab => this.groupTab(target, tab));
+      tabs.forEach(tab => this.move(tab, target.id));
       return;
     }
 
     if (target.groupId) {
       const group = this.groupMap[target.groupId];
       const index = group.children.indexOf(target);
-      tabs.forEach(tab => this.groupTab(group, tab, index));
+      tabs.forEach(tab => this.move(tab, group.id, index));
       return;
     }
 
-    const group: Group = {
-      type: TreeItemType.Group,
-      colorId: getNextColorId(this.getUsedColorIds()),
-      id: randomUUID(),
-      label: this.getDefaultGroupName(),
-      children: [],
-      collapsed: false,
-    };
-    this.groupMap[group.id] = group;
+    const group = this.createGroup(null);
     this.root.splice(this.root.indexOf(target), 1, group);
-    this.insertTabToGroup(target, group);
+    this.insert(target, group.id);
 
-    tabs.forEach(tab => this.groupTab(group, tab));
+    tabs.forEach(tab => this.move(tab, group.id));
+  }
+
+  /**
+   * Moves groups dropped onto `target`: into a target group as its last children, into a target
+   * tab's container just before the tab, or to the end of the root when there is no target.
+   * Returns false, changing nothing, when any move would place a group inside itself.
+   */
+  public nestGroups(target: Tab | Group | undefined, groups: Group[]): boolean {
+    const movedGroups = groups.filter(
+      group => !groups.some(other => other !== group && this.isSelfOrDescendant(other, group)),
+    );
+    if (movedGroups.length === 0) {
+      return false;
+    }
+    if (target && movedGroups.some(group => this.isSelfOrDescendant(group, target))) {
+      return false;
+    }
+
+    if (!target) {
+      movedGroups.forEach(group => this.move(group, null));
+      return true;
+    }
+
+    if (isGroup(target)) {
+      movedGroups.forEach(group => this.move(group, target.id));
+      return true;
+    }
+
+    movedGroups.forEach(group => {
+      this.detach(group);
+      this.insert(group, target.groupId, this.getContainer(target.groupId).indexOf(target));
+    });
+    return true;
   }
 
   public restoreGroup(
@@ -138,43 +234,41 @@ export class TreeState {
     if (group) {
       const savedTabIds = new Set(tabs.map(tab => tab.id));
       const retainedIds = new Set([...savedTabIds, ...retainedTabIds]);
-      this.removeTabsFromGroup(group.children.filter(tab => !retainedIds.has(tab.id)).reverse());
+      this.removeTabsFromGroup(
+        group.children
+          .filter(isTab)
+          .filter(tab => !retainedIds.has(tab.id))
+          .reverse(),
+      );
       group.colorId = colorId;
       group.label = label;
       group.collapsed = collapsed;
-      tabs.forEach(tab => this.groupTab(group, tab));
+      tabs.forEach(tab => this.move(tab, group.id));
       return group;
     }
 
-    const restoredGroup: Group = {
-      type: TreeItemType.Group,
-      colorId,
-      id: sourceGroupId ?? randomUUID(),
-      label,
-      children: [],
-      collapsed,
-    };
-    this.groupMap[restoredGroup.id] = restoredGroup;
+    const restoredGroup = this.createGroup(null, { id: sourceGroupId, colorId, label, collapsed });
     this.root.push(restoredGroup);
-    tabs.forEach(tab => this.groupTab(restoredGroup, tab));
+    tabs.forEach(tab => this.move(tab, restoredGroup.id));
     return restoredGroup;
   }
 
-  private groupTab(group: Group, tab: Tab, index?: number) {
-    this.removeTab(tab);
-    this.insertTabToGroup(tab, group, index);
-  }
-
+  /**
+   * Moves each grouped tab one level up, just after its group, or to the end of the root when
+   * `pushBack` is set.
+   */
   public removeTabsFromGroup(tabs: Tab[], pushBack: boolean = false) {
     tabs.forEach(tab => {
       if (tab.groupId === null) {
         return;
       }
+      if (pushBack) {
+        this.move(tab, null);
+        return;
+      }
       const group = this.groupMap[tab.groupId];
-      const index = this.root.indexOf(group);
-      safeRemove(group.children, tab);
-      tab.groupId = null;
-      this.insertTabToRoot(tab, pushBack ? undefined : index + 1);
+      this.detach(tab);
+      this.insert(tab, group.parentId, this.getContainer(group.parentId).indexOf(group) + 1);
     });
   }
 
@@ -191,7 +285,7 @@ export class TreeState {
 
   public deleteTab(tabId: string) {
     const tab = this.tabMap[tabId];
-    this.removeTab(tab);
+    this.detach(tab);
     delete this.tabMap[tabId];
   }
 
@@ -207,7 +301,9 @@ export class TreeState {
     const label = input.trim();
     if (
       label.length > 0 &&
-      this.root.some(item => isGroup(item) && item.id !== group.id && item.label.trim() === label)
+      this.getSiblingGroups(group.parentId, group.id).some(
+        sibling => sibling.label.trim() === label,
+      )
     ) {
       return 'A group with this name already exists.';
     }
@@ -218,7 +314,7 @@ export class TreeState {
     if (this.validateGroupName(group, input)) {
       return false;
     }
-    group.label = input.trim() || this.getDefaultGroupName(group.id);
+    group.label = input.trim() || this.getDefaultGroupName(group.parentId, group.id);
     return true;
   }
 
@@ -229,8 +325,13 @@ export class TreeState {
     }
   }
 
+  /** Dissolves the group, putting its tabs and subgroups in its place in its container. */
   public ungroup(group: Group): void {
-    this.removeTabsFromGroup(group.children.slice().reverse());
+    const container = this.getContainer(group.parentId);
+    const children = group.children.splice(0);
+    children.forEach(child => this.setContainerId(child, group.parentId));
+    container.splice(container.indexOf(group), 1, ...children);
+    delete this.groupMap[group.id];
   }
 
   public sort(target: Tab | Group | Slot | undefined, draggeds: Array<Tab | Group>): boolean {
@@ -238,100 +339,97 @@ export class TreeState {
       return false;
     }
 
-    const targetGroupId = this.getSortGroupId(target);
-    if (draggeds.some(dragged => this.getSortGroupId(dragged) !== targetGroupId)) {
+    const targetContainerId = this.getSortContainerId(target);
+    if (draggeds.some(dragged => this.getContainerId(dragged) !== targetContainerId)) {
       return false;
     }
 
     if (!target || isSlot(target)) {
-      this.pushBack(targetGroupId, draggeds);
+      this.pushBack(targetContainerId, draggeds);
     } else {
       this.moveTo(target, draggeds);
     }
     return true;
   }
 
+  /** Sorts the tabs of one container (the root when `groupId` is omitted), leaving its groups in place. */
   public sortTabs(compare: (leftTab: Tab, rightTab: Tab) => number, groupId?: string): boolean {
-    if (groupId !== undefined) {
-      return this.sortList(this.groupMap[groupId]?.children ?? [], compare);
+    const containerId = groupId ?? null;
+    if (containerId !== null && !this.groupMap[containerId]) {
+      return false;
     }
-
-    const rootTabs = this.root.filter(isTab);
-    const changed = this.sortList(rootTabs, compare);
-    if (changed) {
-      let rootTabIndex = 0;
-      this.root = this.root.map(item => (isTab(item) ? rootTabs[rootTabIndex++] : item));
-    }
-    return changed;
+    return this.sortContainerItems(containerId, isTab, compare);
   }
 
   public sortAllTabs(compare: (leftTab: Tab, rightTab: Tab) => number): boolean {
     let changed = this.sortTabs(compare);
-    for (const group of this.root.filter(isGroup)) {
+    for (const group of Object.values(this.groupMap)) {
       changed = this.sortTabs(compare, group.id) || changed;
     }
     return changed;
   }
 
-  public sortGroups(compare: (leftGroup: Group, rightGroup: Group) => number): boolean {
-    const groups = this.root.filter(isGroup);
-    const changed = this.sortList(groups, compare);
-    if (changed) {
-      let groupIndex = 0;
-      this.root = this.root.map(item => (isGroup(item) ? groups[groupIndex++] : item));
+  /**
+   * Sorts the groups of one container, leaving its tabs in place, or of every container when
+   * `groupId` is omitted.
+   */
+  public sortGroups(
+    compare: (leftGroup: Group, rightGroup: Group) => number,
+    groupId?: string,
+  ): boolean {
+    if (groupId !== undefined) {
+      return this.groupMap[groupId] ? this.sortContainerItems(groupId, isGroup, compare) : false;
+    }
+
+    let changed = this.sortContainerItems(null, isGroup, compare);
+    for (const group of Object.values(this.groupMap)) {
+      changed = this.sortContainerItems(group.id, isGroup, compare) || changed;
     }
     return changed;
   }
 
-  private getSortGroupId(item: Tab | Group | Slot | undefined): string | null {
-    return !item || isGroup(item) ? null : item.groupId;
+  /** Sorts the items of one kind within a container, keeping the positions held by that kind. */
+  private sortContainerItems<T extends Tab | Group>(
+    containerId: string | null,
+    isKind: (item: Tab | Group) => item is T,
+    compare: (left: T, right: T) => number,
+  ): boolean {
+    const container = this.getContainer(containerId);
+    const items = container.filter(isKind);
+    if (!sortItemsInPlace(items, compare)) {
+      return false;
+    }
+    let itemIndex = 0;
+    container.forEach((item, index) => {
+      if (isKind(item)) {
+        container[index] = items[itemIndex++];
+      }
+    });
+    return true;
   }
 
-  private sortList<T>(items: T[], compare: (leftItem: T, rightItem: T) => number): boolean {
-    return sortItemsInPlace(items, compare);
+  private getSortContainerId(item: Tab | Group | Slot | undefined): string | null {
+    if (!item) {
+      return null;
+    }
+    return isSlot(item) ? item.groupId : this.getContainerId(item);
   }
 
+  /** Moves the dragged items just before the target, within the target's container. */
   public moveTo(target: Tab | Group, draggeds: Array<Tab | Group>) {
-    if (isTab(target) && target.groupId) {
-      const draggedTabs: Array<Tab> = draggeds.filter(isTab);
-      draggedTabs.forEach(tab => this.removeTab(tab));
-      const group = this.groupMap[target.groupId];
-      group.children.splice(group.children.indexOf(target), 0, ...draggedTabs);
-      draggedTabs.forEach(tab => (tab.groupId = target.groupId));
-      return;
-    }
-
-    draggeds.forEach(dragged => {
-      if (isGroup(dragged)) {
-        safeRemove(this.root, dragged);
-      } else {
-        this.removeTab(dragged);
-      }
-    });
-    this.root.splice(this.root.indexOf(target), 0, ...draggeds);
+    const containerId = this.getContainerId(target);
+    draggeds.forEach(dragged => this.detach(dragged));
+    const index = this.getContainer(containerId).indexOf(target);
+    draggeds.forEach((dragged, offset) => this.insert(dragged, containerId, index + offset));
   }
 
-  public pushBack(groupId: string | null, draggeds: Array<Tab | Group>) {
-    if (groupId) {
-      const draggedTabs: Array<Tab> = draggeds.filter(isTab);
-      draggedTabs.forEach(tab => this.removeTab(tab));
-      this.groupMap[groupId].children.push(...draggedTabs);
-      draggedTabs.forEach(tab => (tab.groupId = groupId));
-      return;
-    }
-
-    draggeds.forEach(dragged => {
-      if (isGroup(dragged)) {
-        safeRemove(this.root, dragged);
-      } else {
-        this.removeTab(dragged);
-      }
-    });
-    this.root.push(...draggeds);
+  /** Moves the dragged items to the end of a container. */
+  public pushBack(containerId: string | null, draggeds: Array<Tab | Group>) {
+    draggeds.forEach(dragged => this.move(dragged, containerId));
   }
 
   public isAllCollapsed(): boolean {
-    return this.root.every(item => !isGroup(item) || item.collapsed);
+    return Object.values(this.groupMap).every(group => group.collapsed);
   }
 
   public setCollapsedState(group: Group, collapsed: boolean) {

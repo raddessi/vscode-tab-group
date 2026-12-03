@@ -13,12 +13,25 @@ function createTab(id: string): Tab {
 function createGroup(id: string): Group {
   return {
     type: TreeItemType.Group,
+    parentId: null,
     children: [],
     colorId: '',
     id,
     label: id,
     collapsed: false,
   };
+}
+
+function nest(parent: Group, ...children: Array<Tab | Group>): Group {
+  for (const child of children) {
+    if (isGroup(child)) {
+      child.parentId = parent.id;
+    } else {
+      child.groupId = parent.id;
+    }
+  }
+  parent.children = children;
+  return parent;
 }
 
 describe('TreeState grouping', () => {
@@ -496,5 +509,280 @@ describe('TreeState saved group restoration', () => {
     expect(secondRestore?.children).toEqual([systemTab, secondTab, firstTab]);
     expect(systemTab.groupId).toBe('source-group');
     expect(treeState.getState()).toEqual([firstRestore]);
+  });
+
+  test('keeps nested groups when restoring an existing group', () => {
+    const tab = createTab('tab');
+    const extraTab = createTab('extra');
+    const childTab = createTab('child-tab');
+    const child = nest(createGroup('child'), childTab);
+    const source = nest(createGroup('source'), tab, child, extraTab);
+    const treeState = new TreeState();
+    treeState.setState([source]);
+
+    treeState.restoreGroup(
+      [tab],
+      { colorId: 'charts.green', label: 'Saved', collapsed: false },
+      source.id,
+    );
+
+    expect(source.children).toEqual([child, tab]);
+    expect(child.children).toEqual([childTab]);
+    expect(treeState.getState()).toEqual([source, extraTab]);
+  });
+});
+
+describe('TreeState nesting', () => {
+  function createTree() {
+    const rootTab = createTab('root-tab');
+    const sessionTab = createTab('session-tab');
+    const otherSessionTab = createTab('other-session-tab');
+    const taskTab = createTab('task-tab');
+    const session = nest(createGroup('session'), sessionTab);
+    const otherSession = nest(createGroup('other-session'), otherSessionTab);
+    const task = nest(createGroup('task'), session, taskTab, otherSession);
+    const project = nest(createGroup('project'), task);
+    const treeState = new TreeState();
+    treeState.setState([project, rootTab]);
+    return {
+      treeState,
+      rootTab,
+      sessionTab,
+      otherSessionTab,
+      taskTab,
+      session,
+      otherSession,
+      task,
+      project,
+    };
+  }
+
+  test('indexes tabs and groups at every depth', () => {
+    const { treeState, sessionTab, session, task, project } = createTree();
+
+    expect(treeState.getTab(sessionTab.id)).toBe(sessionTab);
+    expect(treeState.getGroup(session.id)).toBe(session);
+    expect(treeState.getParent(sessionTab)).toBe(session);
+    expect(treeState.getParent(session)).toBe(task);
+    expect(treeState.getParent(task)).toBe(project);
+    expect(treeState.getParent(project)).toBeUndefined();
+    expect(treeState.getChildren(task)).toEqual(task.children);
+  });
+
+  test('fills a missing parent id from the group position', () => {
+    const tab = createTab('tab');
+    const child = nest(createGroup('child'), tab);
+    const parent = nest(createGroup('parent'), child);
+    const legacyParent = parent as Partial<Group>;
+    const legacyChild = child as Partial<Group>;
+    delete legacyParent.parentId;
+    delete legacyChild.parentId;
+    const treeState = new TreeState();
+
+    treeState.setState([parent]);
+
+    expect(parent.parentId).toBeNull();
+    expect(child.parentId).toBe(parent.id);
+  });
+
+  test('lists every tab beneath a group in display order', () => {
+    const { treeState, sessionTab, taskTab, otherSessionTab, project } = createTree();
+
+    expect(treeState.getDescendantTabs(project)).toEqual([sessionTab, taskTab, otherSessionTab]);
+  });
+
+  test('nests a group dropped onto another group as its last child', () => {
+    const { treeState, session, otherSession, task } = createTree();
+
+    expect(treeState.nestGroups(session, [otherSession])).toBe(true);
+
+    expect(session.children[session.children.length - 1]).toBe(otherSession);
+    expect(otherSession.parentId).toBe(session.id);
+    expect(task.children).not.toContain(otherSession);
+    expect(treeState.getParent(otherSession)).toBe(session);
+  });
+
+  test('places a group dropped onto a tab just before that tab in its container', () => {
+    const { treeState, rootTab, taskTab, task } = createTree();
+    const loose = nest(createGroup('loose'), createTab('loose-tab'));
+    treeState.setState([...treeState.getState(), loose]);
+
+    expect(treeState.nestGroups(taskTab, [loose])).toBe(true);
+
+    expect(task.children.indexOf(loose)).toBe(task.children.indexOf(taskTab) - 1);
+    expect(loose.parentId).toBe(task.id);
+    expect(treeState.getState()).not.toContain(loose);
+    expect(treeState.getState()).toContain(rootTab);
+  });
+
+  test('moves a group dropped onto the background to the end of the root', () => {
+    const { treeState, session, task, rootTab, project } = createTree();
+
+    expect(treeState.nestGroups(undefined, [session])).toBe(true);
+
+    expect(treeState.getState()).toEqual([project, rootTab, session]);
+    expect(session.parentId).toBeNull();
+    expect(task.children).not.toContain(session);
+  });
+
+  test('ignores a drop that would place a group inside itself or a descendant', () => {
+    const { treeState, session, task, project } = createTree();
+    const before = JSON.stringify(treeState.getState());
+
+    expect(treeState.nestGroups(session, [project])).toBe(false);
+    expect(treeState.nestGroups(task, [task])).toBe(false);
+    expect(treeState.nestGroups(session.children[0], [task])).toBe(false);
+
+    expect(JSON.stringify(treeState.getState())).toBe(before);
+  });
+
+  test('moves a dragged group only once when its ancestor is dragged with it', () => {
+    const { treeState, session, task, project, rootTab } = createTree();
+
+    expect(treeState.nestGroups(undefined, [task, session])).toBe(true);
+
+    expect(treeState.getState()).toEqual([rootTab, task]);
+    expect(task.children).toContain(session);
+    expect(treeState.getGroup(project.id)).toBeUndefined();
+  });
+
+  test('joins a tab dropped onto a nested tab to that tab group', () => {
+    const { treeState, rootTab, sessionTab, session } = createTree();
+
+    treeState.group(sessionTab, [rootTab]);
+
+    expect(rootTab.groupId).toBe(session.id);
+    expect(session.children).toEqual([rootTab, sessionTab]);
+  });
+
+  test('moves a tab removed from a nested group one level up, after its group', () => {
+    const { treeState, sessionTab, session, task } = createTree();
+
+    treeState.removeTabsFromGroup([sessionTab]);
+
+    expect(sessionTab.groupId).toBe(task.id);
+    expect(task.children.indexOf(sessionTab)).toBe(task.children.indexOf(session) + 1);
+  });
+
+  test('moves a tab dropped onto the background to the end of the root', () => {
+    const { treeState, sessionTab, rootTab } = createTree();
+
+    treeState.removeTabsFromGroup([sessionTab], true);
+
+    const state = treeState.getState();
+    expect(state[state.length - 1]).toBe(sessionTab);
+    expect(sessionTab.groupId).toBeNull();
+    expect(state).toContain(rootTab);
+  });
+
+  test('puts the children of an ungrouped nested group in its place', () => {
+    const { treeState, session, sessionTab, otherSession, taskTab, task, project } = createTree();
+    const inner = nest(createGroup('inner'), createTab('inner-tab'));
+    session.children.push(inner);
+    inner.parentId = session.id;
+    treeState.setState(treeState.getState());
+
+    treeState.ungroup(session);
+
+    expect(task.children).toEqual([sessionTab, inner, taskTab, otherSession]);
+    expect(sessionTab.groupId).toBe(task.id);
+    expect(inner.parentId).toBe(task.id);
+    expect(treeState.getGroup(session.id)).toBeUndefined();
+    expect(project.children).toEqual([task]);
+  });
+
+  test('prunes groups left with no tab beneath them', () => {
+    const { treeState, sessionTab, otherSessionTab, taskTab, project, rootTab } = createTree();
+
+    treeState.deleteTab(sessionTab.id);
+    treeState.deleteTab(otherSessionTab.id);
+    expect(treeState.getState()).toEqual([project, rootTab]);
+
+    treeState.deleteTab(taskTab.id);
+    expect(treeState.getState()).toEqual([rootTab]);
+    expect(treeState.getGroup(project.id)).toBeUndefined();
+  });
+
+  test('requires group names to be unique among siblings only', () => {
+    const { treeState, session, otherSession } = createTree();
+    const elsewhere = nest(createGroup('elsewhere'), createTab('elsewhere-tab'));
+    treeState.setState([...treeState.getState(), elsewhere]);
+
+    expect(treeState.validateGroupName(otherSession, session.label)).toBeDefined();
+    expect(treeState.validateGroupName(elsewhere, session.label)).toBeUndefined();
+    expect(treeState.renameGroup(elsewhere, session.label)).toBe(true);
+  });
+
+  test('chooses a default group name from sibling names only', () => {
+    const { treeState, sessionTab, session } = createTree();
+    session.label = 'Group 1';
+    const first = createTab('first');
+    const second = createTab('second');
+    treeState.setState([...treeState.getState(), first, second]);
+
+    treeState.group(first, [second]);
+
+    expect(treeState.getGroup(first.groupId!)?.label).toBe('Group 1');
+    expect(sessionTab.groupId).toBe(session.id);
+  });
+
+  test('reorders groups within their container and rejects moves across containers', () => {
+    const { treeState, session, otherSession, taskTab, task, project } = createTree();
+
+    expect(treeState.sort(session, [otherSession])).toBe(true);
+    expect(task.children).toEqual([otherSession, session, taskTab]);
+
+    expect(treeState.sort(undefined, [session])).toBe(false);
+    expect(treeState.sort(task, [session])).toBe(false);
+    expect(treeState.sort(undefined, [project])).toBe(true);
+  });
+
+  test('sorts groups and tabs in every nested container', () => {
+    const { treeState, session, otherSession, task } = createTree();
+    const extraTab = createTab('a-extra');
+    task.children.push(extraTab);
+    extraTab.groupId = task.id;
+    treeState.setState(treeState.getState());
+
+    expect(treeState.sortGroups((left, right) => left.label.localeCompare(right.label))).toBe(true);
+    expect(task.children.filter(isGroup)).toEqual([otherSession, session]);
+
+    expect(treeState.sortAllTabs((left, right) => left.id.localeCompare(right.id))).toBe(true);
+    expect(task.children.filter(isTab).map(tab => tab.id)).toEqual(['a-extra', 'task-tab']);
+    expect(task.children.map(child => child.type)).toEqual([
+      TreeItemType.Group,
+      TreeItemType.Tab,
+      TreeItemType.Group,
+      TreeItemType.Tab,
+    ]);
+  });
+
+  test('sorts the groups of one container only', () => {
+    const { treeState, session, otherSession, task } = createTree();
+    const a = nest(createGroup('b-root'), createTab('b-root-tab'));
+    const b = nest(createGroup('a-root'), createTab('a-root-tab'));
+    treeState.setState([...treeState.getState(), a, b]);
+    const compare = (left: Group, right: Group) => left.label.localeCompare(right.label);
+
+    expect(treeState.sortGroups(compare, task.id)).toBe(true);
+
+    expect(task.children.filter(isGroup)).toEqual([otherSession, session]);
+    expect(
+      treeState
+        .getState()
+        .filter(isGroup)
+        .map(group => group.id),
+    ).toEqual(['project', 'b-root', 'a-root']);
+  });
+
+  test('reports all groups collapsed only when nested groups are collapsed too', () => {
+    const { treeState, session, otherSession, task, project } = createTree();
+    project.collapsed = true;
+    task.collapsed = true;
+    otherSession.collapsed = true;
+
+    expect(treeState.isAllCollapsed()).toBe(false);
+    treeState.setCollapsedState(session, true);
+    expect(treeState.isAllCollapsed()).toBe(true);
   });
 });

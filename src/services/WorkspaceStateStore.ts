@@ -23,28 +23,35 @@ function isTabValue(value: unknown): value is Tab {
   );
 }
 
+/**
+ * A group's own fields. `parentId` may be absent, as in state persisted before groups could nest;
+ * its position in the tree supplies it.
+ */
 function isGroupValue(value: unknown): value is Group {
   return (
     isRecord(value) &&
     value.type === TreeItemType.Group &&
     isValidId(value.id) &&
+    (value.parentId === undefined || value.parentId === null || isValidId(value.parentId)) &&
     typeof value.colorId === 'string' &&
     typeof value.label === 'string' &&
     typeof value.collapsed === 'boolean' &&
-    Array.isArray(value.children) &&
-    value.children.every(isTabValue)
+    Array.isArray(value.children)
   );
 }
 
-function isValidState(value: unknown): value is Array<Tab | Group> {
-  if (!Array.isArray(value)) {
-    return false;
-  }
-
-  const ids = new Set<string>();
-  for (const item of value) {
+/**
+ * Whether every item is a well-formed tab or group whose recorded container matches its position,
+ * with no id used twice anywhere in the tree.
+ */
+function isValidItems(
+  items: readonly unknown[],
+  containerId: string | null,
+  ids: Set<string>,
+): boolean {
+  for (const item of items) {
     if (isTabValue(item)) {
-      if (item.groupId !== null || ids.has(item.id)) {
+      if (item.groupId !== containerId || ids.has(item.id)) {
         return false;
       }
       ids.add(item.id);
@@ -54,17 +61,21 @@ function isValidState(value: unknown): value is Array<Tab | Group> {
     if (!isGroupValue(item) || ids.has(item.id)) {
       return false;
     }
+    if (item.parentId !== undefined && item.parentId !== containerId) {
+      return false;
+    }
 
     ids.add(item.id);
-    for (const child of item.children) {
-      if (child.groupId !== item.id || ids.has(child.id)) {
-        return false;
-      }
-      ids.add(child.id);
+    if (!isValidItems(item.children, item.id, ids)) {
+      return false;
     }
   }
 
   return true;
+}
+
+function isValidState(value: unknown): value is Array<Tab | Group> {
+  return Array.isArray(value) && isValidItems(value, null, new Set<string>());
 }
 
 export class WorkspaceStateStore {

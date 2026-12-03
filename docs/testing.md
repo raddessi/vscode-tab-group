@@ -67,6 +67,19 @@ In a test repository with the separate review and required-check rulesets, verif
 - Rename another group to **1** and confirm the same validation appears without changing either group or its saved snapshot. Keeping a group's own name should remain valid.
 - In List and Tree views, confirm distinctly named groups retain their own tabs and expand/collapse independently after reordering and reloading. Existing duplicate names from older workspace state are preserved until renamed to unique names.
 
+### Nested Groups
+
+- Drag a group onto another group and confirm it appears as that group's last child. Drag a third group onto a tab inside the nested group and confirm it lands just before that tab.
+- Try to drag a group onto one of its own subgroups or tabs and confirm nothing changes.
+- Drag a nested group to the view background and confirm it moves to the end of the top level.
+- Name two groups the same under different parents and confirm both names are accepted. Try the same name for two siblings and confirm the duplicate-name message appears.
+- Use **Remove from Group** on a tab in a nested group and confirm it moves up one level, just after its group. Use **Ungroup** on a nested group and confirm its tabs and subgroups take its place.
+- Use **Close Grouped Tabs** on a parent group and confirm every tab beneath it closes, then confirm the emptied groups disappear.
+- Save a nested group and confirm the snapshot lists every tab beneath it.
+- Collapse a parent group, activate an editor tab inside a nested child, and confirm the path to it expands and the tab is selected.
+- Reload the window and confirm the nesting, order and collapsed state of every level are restored.
+- In Tree view, confirm subgroups appear inside their parent alongside its folder tree.
+
 ### Tab And Group Actions
 
 - In both List and Tree views, right-click a grouped tab and confirm **Remove from Group** and **Close** appear. An ungrouped tab should offer **Close**, but not **Remove from Group**. Repeat using the keyboard context menu and confirm the existing hover buttons remain available.

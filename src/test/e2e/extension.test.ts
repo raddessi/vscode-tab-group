@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { SavedGroup, SavedTextTab } from '../../models/SavedGroup';
-import { Folder, Group, isFolder, isGroup, Tab, TreeItemType } from '../../models/types';
+import { Folder, Group, isFolder, isGroup, isTab, Tab, TreeItemType } from '../../models/types';
 import {
   getHandler,
   getNormalizedTabId,
@@ -75,6 +75,7 @@ suite('Tab Group extension', () => {
     const provider = new TreeDataProvider();
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'color-description-test',
       label: '',
       colorId: 'charts.blue',
@@ -105,6 +106,7 @@ suite('Tab Group extension', () => {
     const provider = new TreeDataProvider();
     const groups: Group[] = ['first-group', 'second-group'].map((id, index) => ({
       type: TreeItemType.Group,
+      parentId: null,
       id,
       label: '1',
       colorId: 'charts.blue',
@@ -155,6 +157,7 @@ suite('Tab Group extension', () => {
       const id = `name-validation-group-${index}`;
       return {
         type: TreeItemType.Group,
+        parentId: null,
         id,
         label,
         colorId: 'charts.blue',
@@ -377,6 +380,7 @@ suite('Tab Group extension', () => {
       const diffTab: Tab = { type: TreeItemType.Tab, id: getNormalizedTabId(diff), groupId: null };
       const group: Group = {
         type: TreeItemType.Group,
+        parentId: null,
         id: 'chat-test-group',
         label: 'Chat test',
         colorId: 'blue',
@@ -775,6 +779,7 @@ suite('Tab Group extension', () => {
     const groupId = `tab-group-close-group-${Date.now()}`;
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.green',
       label: 'Close group',
@@ -822,6 +827,7 @@ suite('Tab Group extension', () => {
     const groupedTab: Tab = { type: TreeItemType.Tab, groupId, id: groupedUri.toString() };
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.green',
       label: 'Grouped files',
@@ -943,6 +949,7 @@ suite('Tab Group extension', () => {
     const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
     const firstGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'first-group',
       colorId: 'charts.green',
       label: 'First group',
@@ -951,6 +958,7 @@ suite('Tab Group extension', () => {
     };
     const secondGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'second-group',
       colorId: 'charts.blue',
       label: 'Second group',
@@ -1009,6 +1017,7 @@ suite('Tab Group extension', () => {
     const groupId = `tab-group-sort-noop-${Date.now()}`;
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.green',
       label: 'Group',
@@ -1048,6 +1057,7 @@ suite('Tab Group extension', () => {
     const secondTab: Tab = { type: TreeItemType.Tab, groupId, id: secondUri.toString() };
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.green',
       label: 'Grouped files',
@@ -1265,6 +1275,7 @@ suite('Tab Group extension', () => {
     const rootTab: Tab = { type: TreeItemType.Tab, groupId: null, id: 'root' };
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'group',
       colorId: 'charts.green',
       label: 'Group',
@@ -1301,6 +1312,7 @@ suite('Tab Group extension', () => {
     const rootAlphaTab: Tab = { type: TreeItemType.Tab, groupId: null, id: alphaUri.toString() };
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: `${prefix}-group`,
       colorId: 'charts.green',
       label: 'Group',
@@ -1395,6 +1407,7 @@ suite('Tab Group extension', () => {
     const secondRootTab: Tab = { type: TreeItemType.Tab, groupId: null, id: 'second-root' };
     const zuluGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'zulu-group',
       colorId: 'charts.green',
       label: 'Zulu',
@@ -1403,6 +1416,7 @@ suite('Tab Group extension', () => {
     };
     const alphaGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'alpha-group',
       colorId: 'charts.blue',
       label: 'Alpha',
@@ -1448,6 +1462,7 @@ suite('Tab Group extension', () => {
   test('sorts unnamed groups by their visible color label', () => {
     const yellowGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'yellow-group',
       colorId: 'charts.yellow',
       label: 'b',
@@ -1456,6 +1471,7 @@ suite('Tab Group extension', () => {
     };
     const greenGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'green-group',
       colorId: 'charts.green',
       label: 'aa',
@@ -1464,6 +1480,7 @@ suite('Tab Group extension', () => {
     };
     const blueGroup: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: 'blue-group',
       colorId: 'charts.blue',
       label: '',
@@ -1637,6 +1654,7 @@ suite('Tab Group extension', () => {
 
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.green',
       label: 'Mixed saved group',
@@ -1649,7 +1667,7 @@ suite('Tab Group extension', () => {
 
     try {
       assert.ok(
-        getNativeTabs(group.children[1]).includes(systemTab),
+        getNativeTabs(group.children.filter(isTab)[1]).includes(systemTab),
         'The grouped system tab should resolve to its open native tab.',
       );
       await vscode.commands.executeCommand('tabsTreeView.group.save', group);
@@ -1681,6 +1699,7 @@ suite('Tab Group extension', () => {
     const restoredTab: Tab = { type: TreeItemType.Tab, groupId: null, id: 'restored-tab' };
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.blue',
       label: 'Before restore',
@@ -1714,6 +1733,7 @@ suite('Tab Group extension', () => {
     const groupId = `tab-group-save-without-name-${Date.now()}`;
     const group: Group = {
       type: TreeItemType.Group,
+      parentId: null,
       id: groupId,
       colorId: 'charts.green',
       label: 'Automatically named group',
