@@ -20,6 +20,7 @@ import {
 import { SavedGroup, SavedTab } from '../models/SavedGroup';
 import { getNativeTabs, TreeDataProvider } from './TreeDataProvider';
 import { GroupColorDecorationProvider } from './GroupColorDecorationProvider';
+import { StateExporter } from '../services/StateExporter';
 import { RecentTabsTreeDataProvider } from './RecentTabsTreeDataProvider';
 import { SavedGroupsTreeDataProvider, SavedGroupsTreeItem } from './SavedGroupsTreeDataProvider';
 import { Disposable } from '../utils/disposable';
@@ -84,6 +85,9 @@ export class TabsView extends Disposable {
   private readonly groupColorDecorationProvider = this._register(
     new GroupColorDecorationProvider(() => this.treeDataProvider.getState()),
   );
+  private readonly stateExporter = this._register(
+    new StateExporter(() => this.treeDataProvider.getState()),
+  );
   private exclusiveHandle = new ExclusiveHandle();
   private selectedGroup: Group | undefined;
   private selectedTabView: SelectedTabView = 'tabs';
@@ -142,12 +146,14 @@ export class TabsView extends Disposable {
 
     this._register(vscode.window.registerFileDecorationProvider(this.groupColorDecorationProvider));
     this.groupColorDecorationProvider.refresh();
+    this.stateExporter.refresh();
 
     this._register(
       this.treeDataProvider.onDidChangeState(() => {
         this.saveState(this.treeDataProvider.getState());
         this.recentTabsTreeDataProvider.refresh();
         this.groupColorDecorationProvider.refresh();
+        this.stateExporter.refresh();
       }),
     );
 
@@ -462,6 +468,7 @@ export class TabsView extends Disposable {
           this.saveState(this.treeDataProvider.getState());
           this.groupColorDecorationProvider.refresh();
         }
+        this.stateExporter.refresh();
       }),
     );
 

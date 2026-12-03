@@ -33,4 +33,4 @@
 
 ## Security
 
-- The extension operates on VS Code APIs only; no network or filesystem writes are present in the core tree and decoration paths. See [src/providers/TreeDataProvider.ts](src/providers/TreeDataProvider.ts#L17-L245) and [src/decorators/TabFileDecorationProvider.ts](src/decorators/TabFileDecorationProvider.ts#L1-L72).
+- The extension makes no network requests. Its one filesystem write is [src/services/StateExporter.ts](src/services/StateExporter.ts), which keeps each window's tab state in a JSON file under the user's XDG state directory. See [src/providers/TreeDataProvider.ts](src/providers/TreeDataProvider.ts#L17-L245) and [src/decorators/TabFileDecorationProvider.ts](src/decorators/TabFileDecorationProvider.ts#L1-L72).

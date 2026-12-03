@@ -62,6 +62,12 @@ code --open-url "vscode://raddessi.tab-group/open?payload=$payload"
 
 `group` is a list of labels, top level first, and a label may contain `/`. It may also be one slash-separated string. Each path is absolute or a URI. The encoding keeps file names containing `&`, `+`, `%` or `=` intact through VS Code's URI decoding. From another extension, run the `tabsTreeView.addToGroup` command with the group path (a slash-separated string or an array of labels) and an array of URIs or absolute paths.
 
+## Reading Open Tabs From Other Programs
+
+Each VS Code window keeps its tabs and groups in `$XDG_STATE_HOME/tab-group/windows/<pid>.json` (`~/.local/state/tab-group/windows/` when `XDG_STATE_HOME` is unset), where `pid` is that window's extension host process. The file is rewritten on every change and removed when the window closes. Files left behind by a window that exited without cleaning up are removed when the next window starts, and a file whose `pid` is no longer running is stale.
+
+The file holds `version`, `pid`, `updatedAt`, `workspaceFolders`, and `items`: the tree in display order. A group has `label`, `color`, `collapsed` and `children`. A tab has `label`, `path` (local files), `uri`, `active` (the active tab of its editor split), `dirty`, and `firstSeenAt`, the time this window first saw the tab.
+
 ## Tab support
 
 ### Add to Chat
