@@ -8,7 +8,9 @@ import { ExclusiveHandle, ExclusiveHandlePriority } from '../utils/event';
 import { asPromise } from '../utils/async';
 import {
   Folder,
+  getGroupPathLabel,
   Group,
+  GroupPathLevel,
   isFolder,
   isGroup,
   isTab,
@@ -60,7 +62,8 @@ function toFileUri(file: string): vscode.Uri | undefined {
 }
 
 type GroupColorQuickPickItem = vscode.QuickPickItem & {
-  colorId: GroupColorId;
+  /** Empty for "No color". */
+  colorId: GroupColorId | '';
 };
 
 type SavedGroupQuickPickItem = vscode.QuickPickItem & {
@@ -236,8 +239,10 @@ export class TabsView extends Disposable {
     this._register(
       vscode.commands.registerCommand(
         'tabsTreeView.addToGroup',
-        (groupPath: string | readonly string[], files: ReadonlyArray<vscode.Uri | string>) =>
-          this.addToGroup(groupPath, files),
+        (
+          groupPath: string | readonly GroupPathLevel[],
+          files: ReadonlyArray<vscode.Uri | string>,
+        ) => this.addToGroup(groupPath, files),
       ),
     );
 
@@ -276,11 +281,20 @@ export class TabsView extends Disposable {
         }
 
         const selectedColor = await vscode.window.showQuickPick<GroupColorQuickPickItem>(
-          groupColorOptions.map(color => ({
-            label: color.label,
-            iconPath: this.getColorSwatch(color),
-            description: color.id === targetGroup.colorId ? 'Current color' : undefined,
-            colorId: color.id,
+          [
+            ...groupColorOptions.map(color => ({
+              label: color.label,
+              iconPath: this.getColorSwatch(color),
+              colorId: color.id,
+            })),
+            {
+              label: 'No color',
+              iconPath: new vscode.ThemeIcon('circle-outline'),
+              colorId: '' as const,
+            },
+          ].map(item => ({
+            ...item,
+            description: item.colorId === targetGroup.colorId ? 'Current color' : undefined,
           })),
           { placeHolder: `Choose a color for ${targetGroup.label || 'this group'}` },
         );
@@ -633,16 +647,14 @@ export class TabsView extends Disposable {
 
   /**
    * Opens each file and moves its tab into the group at `groupPath` (a slash-separated string or
-   * a list of labels), creating any missing level. A file already open in another group moves.
+   * a list of levels), creating any missing level. A file already open in another group moves.
    */
   private async addToGroup(
-    groupPath: string | readonly string[],
+    groupPath: string | readonly GroupPathLevel[],
     files: ReadonlyArray<vscode.Uri | string>,
   ): Promise<Group | undefined> {
-    const labels = (typeof groupPath === 'string' ? groupPath.split('/') : groupPath)
-      .map(label => label.trim())
-      .filter(Boolean);
-    if (labels.length === 0) {
+    const levels = typeof groupPath === 'string' ? groupPath.split('/') : groupPath;
+    if (!levels.some(level => getGroupPathLabel(level))) {
       void vscode.window.showErrorMessage('Tab Group needs a group to add files to.');
       return undefined;
     }
@@ -680,7 +692,7 @@ export class TabsView extends Disposable {
       return undefined;
     }
 
-    const group = this.treeDataProvider.addTabsToGroupPath(labels, tabs);
+    const group = this.treeDataProvider.addTabsToGroupPath(levels, tabs);
     setContext(ContextKeys.AllCollapsed, this.treeDataProvider.isAllCollapsed());
     return group;
   }

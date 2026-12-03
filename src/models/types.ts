@@ -17,6 +17,19 @@ export type Group = {
   collapsed: boolean;
 };
 
+/** The `color` of a group path level that creates its group without a color. */
+export const noGroupColor = 'none';
+
+/**
+ * One level of a group path: a label, or a label with the color its group gets when this level
+ * creates it. `color` is a group color id or {@link noGroupColor}.
+ */
+export type GroupPathLevel = string | { readonly label: string; readonly color?: string };
+
+export function getGroupPathLabel(level: GroupPathLevel): string {
+  return (typeof level === 'string' ? level : level.label).trim();
+}
+
 export type Tab = {
   readonly type: TreeItemType.Tab;
   groupId: string | null;

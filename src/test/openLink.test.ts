@@ -18,6 +18,19 @@ describe('open link payload', () => {
     expect(parseOpenPayload(encodeOpenPayload(request))).toEqual(request);
   });
 
+  test('keeps levels that name the color of their group', () => {
+    const request = {
+      group: [
+        { label: 'showrunner', color: 'none' },
+        { label: 'project', color: 'charts.red' },
+        'main',
+      ],
+      paths: ['/x.ts'],
+    };
+
+    expect(parseOpenPayload(encodeOpenPayload(request))).toEqual(request);
+  });
+
   test('reads a payload written by another program', () => {
     const payload = Buffer.from('{"group":"a/b","paths":["/x.ts"]}').toString('base64url');
 
@@ -30,6 +43,14 @@ describe('open link payload', () => {
     ['a missing group', Buffer.from('{"paths":[]}').toString('base64url')],
     ['a non-string path', Buffer.from('{"group":"a","paths":[1]}').toString('base64url')],
     ['a non-string label', Buffer.from('{"group":["a",1],"paths":[]}').toString('base64url')],
+    [
+      'a level without a label',
+      Buffer.from('{"group":[{"color":"none"}],"paths":[]}').toString('base64url'),
+    ],
+    [
+      'a level with an unknown color',
+      Buffer.from('{"group":[{"label":"a","color":"mauve"}],"paths":[]}').toString('base64url'),
+    ],
   ])('rejects %s', (description, payload) => {
     expect(parseOpenPayload(payload)).toBeUndefined();
   });

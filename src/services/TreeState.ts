@@ -1,5 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { Group, Slot, TreeItemType, Tab, isGroup, isSlot, isTab } from '../models/types';
+import {
+  Group,
+  GroupPathLevel,
+  Slot,
+  TreeItemType,
+  Tab,
+  getGroupPathLabel,
+  isGroup,
+  isSlot,
+  isTab,
+  noGroupColor,
+} from '../models/types';
 import { safeRemove, sortItemsInPlace } from '../utils/arrays';
 import { GroupColorId, getNextColorId } from '../utils/color';
 
@@ -221,23 +232,45 @@ export class TreeState {
   }
 
   /**
-   * Returns the group reached by following `labels` down from the root, matching each label
+   * Returns the group reached by following `levels` down from the root, matching each label
    * against sibling group names and creating any level that is missing at the end of its
-   * container. Returns undefined when `labels` holds no non-blank label.
+   * container. Returns undefined when `levels` holds no non-blank label.
+   *
+   * A created level takes its explicit `color`. Without one, the first subgroup of a colored
+   * group takes the parent's color, and any other group a random least-used color. An existing
+   * group keeps its color.
    */
-  public ensureGroupPath(labels: readonly string[]): Group | undefined {
+  public ensureGroupPath(levels: readonly GroupPathLevel[]): Group | undefined {
     let group: Group | undefined;
-    for (const label of labels.map(candidate => candidate.trim()).filter(Boolean)) {
+    for (const level of levels) {
+      const label = getGroupPathLabel(level);
+      if (!label) {
+        continue;
+      }
       const containerId = group?.id ?? null;
+      const color = typeof level === 'string' ? undefined : level.color;
       group =
         this.getSiblingGroups(containerId).find(sibling => sibling.label.trim() === label) ??
-        this.appendGroup(containerId, label);
+        this.appendGroup(containerId, label, this.getPathGroupColorId(group, color));
     }
     return group;
   }
 
-  private appendGroup(containerId: string | null, label: string): Group {
-    const group = this.createGroup(containerId, { label });
+  /**
+   * The color for a group a path creates in `parent`, or undefined for a random least-used color.
+   */
+  private getPathGroupColorId(parent: Group | undefined, color: string | undefined) {
+    if (color !== undefined) {
+      return color === noGroupColor ? '' : color;
+    }
+    if (parent?.colorId && this.getSiblingGroups(parent.id).length === 0) {
+      return parent.colorId;
+    }
+    return undefined;
+  }
+
+  private appendGroup(containerId: string | null, label: string, colorId?: string): Group {
+    const group = this.createGroup(containerId, { label, colorId });
     this.getContainer(containerId).push(group);
     return group;
   }
@@ -340,7 +373,7 @@ export class TreeState {
     return true;
   }
 
-  public setGroupColor(groupId: string, colorId: GroupColorId): void {
+  public setGroupColor(groupId: string, colorId: GroupColorId | ''): void {
     const group = this.groupMap[groupId];
     if (group) {
       group.colorId = colorId;

@@ -827,6 +827,50 @@ describe('TreeState group paths', () => {
     expect(treeState.getParent(treeState.ensureGroupPath(['a', 'b'])!)?.label).toBe('a');
   });
 
+  test('gives the first created subgroup its parent color and a later one another', () => {
+    const treeState = new TreeState();
+    treeState.setState([]);
+
+    const firstSession = treeState.ensureGroupPath(['project', 'task', 'main'])!;
+    const firstTask = treeState.getParent(firstSession)!;
+    const project = treeState.getParent(firstTask)!;
+    const secondTask = treeState.ensureGroupPath(['project', 'other task'])!;
+    const secondSession = treeState.ensureGroupPath(['project', 'task', 'worker'])!;
+
+    expect(project.colorId).not.toBe('');
+    expect(firstTask.colorId).toBe(project.colorId);
+    expect(firstSession.colorId).toBe(project.colorId);
+    expect(secondTask.colorId).not.toBe(project.colorId);
+    expect(secondSession.colorId).not.toBe(project.colorId);
+  });
+
+  test('gives the first subgroup of an uncolored group a color of its own', () => {
+    const treeState = new TreeState();
+    treeState.setState([]);
+
+    const project = treeState.ensureGroupPath([{ label: 'showrunner', color: 'none' }, 'project'])!;
+    const top = treeState.getParent(project)!;
+
+    expect(top.colorId).toBe('');
+    expect(project.colorId).not.toBe('');
+  });
+
+  test('applies an explicit color only to the group a level creates', () => {
+    const existing = createGroup('existing');
+    existing.colorId = 'charts.blue';
+    nest(existing, createTab('tab'));
+    const treeState = new TreeState();
+    treeState.setState([existing]);
+
+    const created = treeState.ensureGroupPath([
+      { label: 'existing', color: 'none' },
+      { label: 'created', color: 'charts.red' },
+    ])!;
+
+    expect(existing.colorId).toBe('charts.blue');
+    expect(created.colorId).toBe('charts.red');
+  });
+
   test('moves tabs into a created path, leaving no empty group behind', () => {
     const tab = createTab('tab');
     const old = nest(createGroup('old'), tab);

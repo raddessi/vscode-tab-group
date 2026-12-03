@@ -5,6 +5,7 @@ import { Disposable } from '../utils/disposable';
 import {
   Folder,
   Group,
+  GroupPathLevel,
   isGroup,
   isFolder,
   isSlot,
@@ -359,9 +360,9 @@ export class TreeDataProvider
     return this.treeState.getState();
   }
 
-  /** Moves tabs into the group at `labels`, creating any missing level of the path. */
-  public addTabsToGroupPath(labels: readonly string[], tabs: Tab[]): Group | undefined {
-    const group = this.treeState.ensureGroupPath(labels);
+  /** Moves tabs into the group at `levels`, creating any missing level of the path. */
+  public addTabsToGroupPath(levels: readonly GroupPathLevel[], tabs: Tab[]): Group | undefined {
+    const group = this.treeState.ensureGroupPath(levels);
     if (!group) {
       return undefined;
     }
@@ -391,7 +392,8 @@ export class TreeDataProvider
     return true;
   }
 
-  public setGroupColor(group: Group, colorId: GroupColorId): void {
+  /** Sets a group's color, or clears it when `colorId` is empty. */
+  public setGroupColor(group: Group, colorId: GroupColorId | ''): void {
     this.treeState.setGroupColor(group.id, colorId);
     this.triggerStateChange();
   }
