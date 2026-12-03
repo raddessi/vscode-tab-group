@@ -23,7 +23,7 @@ npm run package
 | `npm run lint`      | TypeScript style and static analysis.                                                                                                                                                                                                                                                                                                                |
 | `npm run test:unit` | Grouping, ungrouping, lifecycle, and pure utility behavior.                                                                                                                                                                                                                                                                                          |
 | `npm run compile`   | Strict TypeScript compilation.                                                                                                                                                                                                                                                                                                                       |
-| `npm run test:e2e`  | Extension-host smoke test for activation, List/Tree view switching, derived root and grouped folder trees, Recent Tabs, Saved Groups, root URI sorting across root and grouped tabs, group-name sorting, independent group URI sort controls, input-less system-tab listing and mixed snapshot filtering, plus webview and terminal-input rejection. |
+| `npm run test:e2e`  | Extension-host smoke test for activation, List/Tree view switching, derived root and grouped folder trees, Recent Tabs, Saved Groups, root URI sorting across root and grouped tabs, group-name sorting, group URI sorting, input-less system-tab listing and mixed snapshot filtering, plus webview and terminal-input rejection. |
 | `npm run package`   | Production VSIX build and package contents.                                                                                                                                                                                                                                                                                                          |
 
 On macOS, `test:e2e` uses the installed VS Code application when available. Set `VSCODE_TEST_EXECUTABLE` to an executable path on another platform, or set `VSCODE_TEST_DOWNLOAD=true` to use a downloaded runtime. On headless Linux, run the command through `xvfb-run -a npm run test:e2e`.
@@ -93,7 +93,8 @@ In a test repository with the separate review and required-check rulesets, verif
 
 - In both List and Tree views, right-click a grouped tab and confirm **Remove from Group** and **Close** appear. An ungrouped tab should offer **Close**, but not **Remove from Group**. Repeat using the keyboard context menu and confirm the existing hover buttons remain available.
 - Choose **Remove from Group** and confirm the tab returns to the root without closing its editor. Choose **Close** and confirm only that tab closes.
-- Right-click a live group and confirm **Rename Group**, **Ungroup**, and **Close Grouped Tabs** appear. Rename the group, then use **Ungroup** and confirm its tabs remain open at the root.
+- Hover a live group and confirm its row offers only **Change Group Color**, with Copilot Chat enabled too. Click the group's label and confirm it is selected without expanding or collapsing, then click its arrow and confirm it collapses.
+- Right-click a live group and confirm **Rename Group**, **Ungroup**, **Move to Group...**, both **Sort Group** directions, **Save Group...** and **Close Grouped Tabs** appear. Rename the group, then use **Ungroup** and confirm its tabs remain open at the root.
 - Create another group and use **Close Grouped Tabs**; confirm unrelated tabs remain open. Check the group menu before and after sorting its tabs so both sort directions retain these actions.
 - In **Recent Tabs**, confirm **Close** is available on right-click and hover. Confirm live-tab and live-group actions do not appear on directory rows or saved snapshots.
 
@@ -106,7 +107,7 @@ In a test repository with the separate review and required-check rulesets, verif
 - Confirm ordering changes without changing group membership.
 - Try to drop a root tab into a group and a grouped tab onto the root while sorting; confirm both drops are ignored.
 - Use the view-title ascending sort control to sort root tabs and every group's tabs by File URI A-Z, and root groups by name A-Z, then confirm it changes to the descending control and reverses all three orders on the next click.
-- Use a group sort control and confirm it sorts only that group's children and changes only that group's next-sort direction.
+- Use **Sort Group: A to Z** and **Sort Group: Z to A** from a group's context menu and confirm each sorts only that group's children, in its direction.
 - Sort one group, then confirm the view-title sort direction is unchanged and another group retains its own direction.
 - Run a root sort after changing a group direction and confirm every group control resets to the root's next-sort direction.
 - In the Saved Groups panel, use the sort control in both directions and confirm snapshots are ordered by name and the selected direction changes for the next click.

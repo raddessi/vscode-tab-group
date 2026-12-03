@@ -244,6 +244,10 @@
         "icon": "$(move)"
       },
       {
+        "command": "tabsTreeView.group.select",
+        "title": "Select Group"
+      },
+      {
         "command": "tabsTreeView.sortTabsAscending",
         "title": "Sort: A to Z",
         "icon": "$(arrow-up)"
@@ -382,7 +386,7 @@
         },
         {
           "command": "tabsTreeView.addToChat",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab|group-sort-ascending|group-sort-descending)$/ && chatIsEnabled",
+          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/ && chatIsEnabled",
           "group": "inline@-1"
         },
         {
@@ -418,11 +422,6 @@
         {
           "command": "tabsTreeView.group.rename",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
-          "group": "inline@0"
-        },
-        {
-          "command": "tabsTreeView.group.rename",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
           "group": "1_manage@0"
         },
         {
@@ -432,28 +431,23 @@
         },
         {
           "command": "tabsTreeView.group.sortTabsAscending",
-          "when": "view == tabsTreeView && viewItem == 'group-sort-ascending'",
-          "group": "inline@2"
+          "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
+          "group": "3_sort@0"
         },
         {
           "command": "tabsTreeView.group.sortTabsDescending",
-          "when": "view == tabsTreeView && viewItem == 'group-sort-descending'",
-          "group": "inline@2"
+          "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
+          "group": "3_sort@1"
         },
         {
           "command": "tabsTreeView.group.save",
           "when": "view =~ /^tabsTreeView/ && viewItem =~ /^group-sort-/",
-          "group": "inline@3"
+          "group": "4_save@0"
         },
         {
           "command": "tabsTreeView.folder.save",
           "when": "view == tabsTreeView && viewItem == 'file-folder'",
           "group": "inline@3"
-        },
-        {
-          "command": "tabsTreeView.group.ungroup",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
-          "group": "inline@4"
         },
         {
           "command": "tabsTreeView.group.ungroup",
@@ -464,11 +458,6 @@
           "command": "tabsTreeView.group.moveTo",
           "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
           "group": "1_manage@2"
-        },
-        {
-          "command": "tabsTreeView.group.close",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
-          "group": "inline@5"
         },
         {
           "command": "tabsTreeView.group.close",
@@ -584,6 +573,10 @@
         {
           "command": "tabsTreeView.group.moveTo",
           "when": "tabGroup.selectedGroup"
+        },
+        {
+          "command": "tabsTreeView.group.select",
+          "when": "false"
         },
         {
           "command": "tabsTreeView.group.sortTabsAscending",

@@ -72,6 +72,27 @@ function createSavedTextTab(uri: vscode.Uri): SavedTextTab {
 }
 
 suite('Tab Group extension', () => {
+  test('gives group rows a click command, so only the twistie expands them', async () => {
+    const provider = new TreeDataProvider();
+    const group: Group = {
+      type: TreeItemType.Group,
+      parentId: null,
+      id: 'click-command-test',
+      label: 'Group',
+      colorId: '',
+      collapsed: false,
+      children: [],
+    };
+
+    try {
+      const command = provider.getTreeItem(group).command;
+      assert.equal(command?.command, 'tabsTreeView.group.select');
+      await vscode.commands.executeCommand(command!.command);
+    } finally {
+      provider.dispose();
+    }
+  });
+
   test('shows group colors only on icons when creating and refreshing rows', () => {
     const provider = new TreeDataProvider();
     const group: Group = {
@@ -237,7 +258,7 @@ suite('Tab Group extension', () => {
     );
   });
 
-  test('exposes tab and group actions in both hover and context menus', () => {
+  test('exposes tab and group actions in hover and context menus', () => {
     const extension = vscode.extensions.getExtension('raddessi.tab-group')!;
     const menus = extension.packageJSON.contributes.menus['view/item/context'] as Array<{
       command: string;
@@ -260,17 +281,32 @@ suite('Tab Group extension', () => {
       {
         command: 'tabsTreeView.group.rename',
         when: groupWhen,
-        groups: ['inline@0', '1_manage@0'],
+        groups: ['1_manage@0'],
       },
       {
         command: 'tabsTreeView.group.ungroup',
         when: groupWhen,
-        groups: ['inline@4', '1_manage@1'],
+        groups: ['1_manage@1'],
       },
       {
         command: 'tabsTreeView.group.close',
         when: groupWhen,
-        groups: ['inline@5', '2_close@0'],
+        groups: ['2_close@0'],
+      },
+      {
+        command: 'tabsTreeView.group.sortTabsAscending',
+        when: 'view == tabsTreeView && viewItem =~ /^group-sort-/',
+        groups: ['3_sort@0'],
+      },
+      {
+        command: 'tabsTreeView.group.sortTabsDescending',
+        when: 'view == tabsTreeView && viewItem =~ /^group-sort-/',
+        groups: ['3_sort@1'],
+      },
+      {
+        command: 'tabsTreeView.group.save',
+        when: 'view =~ /^tabsTreeView/ && viewItem =~ /^group-sort-/',
+        groups: ['4_save@0'],
       },
     ];
 
@@ -278,7 +314,7 @@ suite('Tab Group extension', () => {
       assert.deepStrictEqual(
         menus.filter(menu => menu.command === command),
         groups.map(group => ({ command, when, group })),
-        `${command} should have matching inline and context-menu contributions`,
+        `${command} should have the expected inline and context-menu contributions`,
       );
     }
   });
@@ -620,7 +656,7 @@ suite('Tab Group extension', () => {
         },
         {
           command: 'tabsTreeView.addToChat',
-          when: 'view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab|group-sort-ascending|group-sort-descending)$/ && chatIsEnabled',
+          when: 'view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/ && chatIsEnabled',
           group: 'inline@-1',
         },
         {
@@ -634,20 +670,6 @@ suite('Tab Group extension', () => {
           group: 'inline@-1',
         },
       ],
-    );
-    assert.ok(
-      itemContextMenus.some(
-        menu =>
-          menu.command === 'tabsTreeView.group.sortTabsAscending' &&
-          menu.when === "view == tabsTreeView && viewItem == 'group-sort-ascending'",
-      ),
-    );
-    assert.ok(
-      itemContextMenus.some(
-        menu =>
-          menu.command === 'tabsTreeView.group.sortTabsDescending' &&
-          menu.when === "view == tabsTreeView && viewItem == 'group-sort-descending'",
-      ),
     );
     assert.ok(
       viewTitleMenus.some(

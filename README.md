@@ -16,8 +16,8 @@ Organize editor tabs into persistent, named groups from the Tab Group activity-b
 - Use Manual Reorder in List view to reorder tabs and groups without changing group membership.
 - Sort tabs by file URI and groups by name, across the whole tree or within one group.
 - Sort saved groups by name from the Saved Groups panel.
-- Close selected tabs or a live group with the inline tree action or Ctrl+Backspace/Ctrl+Delete (Cmd+Backspace/Cmd+Delete on macOS) when the item is focused in Tabs or Recent Tabs.
-- Rename, close, ungroup, or dissolve a group from its context menu.
+- Close selected tabs with the inline tree action, a live group from its context menu, or either with Ctrl+Backspace/Ctrl+Delete (Cmd+Backspace/Cmd+Delete on macOS) when the item is focused in Tabs or Recent Tabs.
+- Rename, recolor, move, sort, save, ungroup, or close a group from its context menu. Change Color is also the group's row button, and clicking a group selects it while its arrow expands or collapses it.
 - Add tabs or live tab groups to GitHub Copilot Chat as file attachments.
 - Collapse and expand all live groups, or toggle all saved snapshots in the Saved Groups panel.
 - Preserve group membership, order, names, colors, and collapsed state in workspace state.
@@ -41,7 +41,7 @@ Use the **...** menu in the Tabs view title to switch between **View as Tree** a
 
 ![Sorting grouped tabs](docs/assets/sort.gif)
 
-Dropping an item onto another inserts it immediately before the target. With **Manual Reorder** enabled, tabs and groups can only be reordered within their current parent, so reordering never changes group membership. The view title shows **Tabs (Reordering)** until you select **Done**. The view-title sort control orders the tabs of the root and of every group by File URI, and the groups at every level by name. A group sort control orders only that group's own tabs by File URI and its own subgroups by name. Each control switches to the opposite direction after it is used. Group controls toggle independently, while a root sort resets every group control to its next direction. Tabs and groups reorder only among the positions their own kind already holds in the same parent. Sorting changes the Tabs tree only; it does not reorder VS Code's editor tabs. The **Recent Tabs** view lists ungrouped tabs by most recent activation; drag a tab from it onto a group in the **Tabs** view to organize it.
+Dropping an item onto another inserts it immediately before the target. With **Manual Reorder** enabled, tabs and groups can only be reordered within their current parent, so reordering never changes group membership. The view title shows **Tabs (Reordering)** until you select **Done**. The view-title sort control orders the tabs of the root and of every group by File URI, and the groups at every level by name. The view-title control switches to the opposite direction after it is used. **Sort Group: A to Z** and **Sort Group: Z to A** in a group's context menu order only that group's own tabs by File URI and its own subgroups by name. Tabs and groups reorder only among the positions their own kind already holds in the same parent. Sorting changes the Tabs tree only; it does not reorder VS Code's editor tabs. The **Recent Tabs** view lists ungrouped tabs by most recent activation; drag a tab from it onto a group in the **Tabs** view to organize it.
 
 ![Saved Groups panel](docs/assets/saved-groups.gif)
 
@@ -74,7 +74,7 @@ The file holds `version`, `pid`, `updatedAt`, `workspaceFolders`, and `items`: t
 
 ![Add to Chat](docs/assets/add-to-chat.gif)
 
-With GitHub Copilot Chat enabled, right-click a tab or live group in **Tabs**, a tab in **Recent Tabs**, or a saved group or file in **Saved Groups**, and choose **Add to Chat**. The leftmost inline button provides the same action. Select multiple tabs or groups to attach their files together. The action adds context to the chat input without sending a message or changing your tab groups. Saved groups use their stored file URIs without reopening tabs or restoring the snapshot.
+With GitHub Copilot Chat enabled, right-click a tab or live group in **Tabs**, a tab in **Recent Tabs**, or a saved group or file in **Saved Groups**, and choose **Add to Chat**. Tab and saved-group rows also offer it as their leftmost inline button. Select multiple tabs or groups to attach their files together. The action adds context to the chat input without sending a message or changing your tab groups. Saved groups use their stored file URIs without reopening tabs or restoring the snapshot.
 
 Duplicate files are attached once. Text, custom-editor, and notebook tabs use their file resource; diffs use the modified file, matching VS Code's **Add File to Chat** behavior. Local, remote, and untitled resources are supported. System tabs and unsupported URI schemes are skipped; a selection with no supported files shows an informational message. Saved files must still be accessible for chat to read their contents.
 

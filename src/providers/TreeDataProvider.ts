@@ -35,6 +35,8 @@ export function getNativeTabs(tab: Tab): vscode.Tab[] {
 
 export const TabDropMimeType = 'application/vnd.code.tree.tabstreeview';
 export const RecentTabsTreeMimeType = 'application/vnd.code.tree.recenttabstreeview';
+/** The command a click on a group row runs. It does nothing. */
+export const groupSelectCommandId = 'tabsTreeView.group.select';
 
 export class TreeDataProvider
   extends Disposable
@@ -155,6 +157,9 @@ export class TreeDataProvider
         'layout-sidebar-left',
         groupColor ? new vscode.ThemeColor(groupColor.themeColorId) : undefined,
       );
+      // VS Code toggles a tree row on any click unless the row has a command, so this no-op
+      // command leaves expanding and collapsing a group to its twistie.
+      treeItem.command = { command: groupSelectCommandId, title: '' };
       this.treeItemMap[element.id] = treeItem;
     } else {
       const treeItem = this.treeItemMap[element.id];

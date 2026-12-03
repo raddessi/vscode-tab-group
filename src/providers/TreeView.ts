@@ -20,7 +20,7 @@ import {
   ViewMode,
 } from '../models/types';
 import { SavedGroup, SavedTab } from '../models/SavedGroup';
-import { getNativeTabs, TreeDataProvider } from './TreeDataProvider';
+import { getNativeTabs, groupSelectCommandId, TreeDataProvider } from './TreeDataProvider';
 import { GroupColorDecorationProvider } from './GroupColorDecorationProvider';
 import { StateExporter } from '../services/StateExporter';
 import { RecentTabsTreeDataProvider } from './RecentTabsTreeDataProvider';
@@ -257,6 +257,8 @@ export class TabsView extends Disposable {
         this.treeDataProvider.removeFromGroup(tab),
       ),
     );
+
+    this._register(vscode.commands.registerCommand(groupSelectCommandId, () => undefined));
 
     this._register(
       vscode.commands.registerCommand('tabsTreeView.group.rename', async (group: Group) => {
