@@ -88,7 +88,7 @@ suite('Tab Group extension', () => {
       const item = provider.getTreeItem(group);
       assert.equal(item.description, undefined);
       assert.ok(item.iconPath instanceof vscode.ThemeIcon);
-      assert.equal(item.iconPath.color?.id, 'terminal.ansiBrightBlue');
+      assert.equal(item.iconPath.color?.id, 'tabGroup.blue');
 
       group.colorId = 'charts.green';
       group.label = 'Named group';
@@ -97,7 +97,7 @@ suite('Tab Group extension', () => {
       assert.equal(refreshedItem.label, 'Named group');
       assert.equal(refreshedItem.description, undefined);
       assert.ok(refreshedItem.iconPath instanceof vscode.ThemeIcon);
-      assert.equal(refreshedItem.iconPath.color?.id, 'terminal.ansiBrightGreen');
+      assert.equal(refreshedItem.iconPath.color?.id, 'tabGroup.green');
     } finally {
       provider.dispose();
     }

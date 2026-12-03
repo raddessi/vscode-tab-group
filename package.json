@@ -46,6 +46,128 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "colors": [
+      {
+        "id": "tabGroup.blue",
+        "description": "Blue tab group color.",
+        "defaults": {
+          "dark": "#58A6FF",
+          "light": "#0969DA",
+          "highContrast": "#58A6FF",
+          "highContrastLight": "#0969DA"
+        }
+      },
+      {
+        "id": "tabGroup.green",
+        "description": "Green tab group color.",
+        "defaults": {
+          "dark": "#3FB950",
+          "light": "#1A7F37",
+          "highContrast": "#3FB950",
+          "highContrastLight": "#1A7F37"
+        }
+      },
+      {
+        "id": "tabGroup.yellow",
+        "description": "Yellow tab group color.",
+        "defaults": {
+          "dark": "#E3B341",
+          "light": "#9A6700",
+          "highContrast": "#E3B341",
+          "highContrastLight": "#9A6700"
+        }
+      },
+      {
+        "id": "tabGroup.red",
+        "description": "Red tab group color.",
+        "defaults": {
+          "dark": "#F85149",
+          "light": "#CF222E",
+          "highContrast": "#F85149",
+          "highContrastLight": "#CF222E"
+        }
+      },
+      {
+        "id": "tabGroup.purple",
+        "description": "Purple tab group color.",
+        "defaults": {
+          "dark": "#BC8CFF",
+          "light": "#8250DF",
+          "highContrast": "#BC8CFF",
+          "highContrastLight": "#8250DF"
+        }
+      },
+      {
+        "id": "tabGroup.orange",
+        "description": "Orange tab group color.",
+        "defaults": {
+          "dark": "#F0883E",
+          "light": "#BC4C00",
+          "highContrast": "#F0883E",
+          "highContrastLight": "#BC4C00"
+        }
+      },
+      {
+        "id": "tabGroup.teal",
+        "description": "Teal tab group color.",
+        "defaults": {
+          "dark": "#2DD4BF",
+          "light": "#0F766E",
+          "highContrast": "#2DD4BF",
+          "highContrastLight": "#0F766E"
+        }
+      },
+      {
+        "id": "tabGroup.pink",
+        "description": "Pink tab group color.",
+        "defaults": {
+          "dark": "#F472B6",
+          "light": "#BE185D",
+          "highContrast": "#F472B6",
+          "highContrastLight": "#BE185D"
+        }
+      },
+      {
+        "id": "tabGroup.brown",
+        "description": "Brown tab group color.",
+        "defaults": {
+          "dark": "#A06A42",
+          "light": "#7A4A20",
+          "highContrast": "#A06A42",
+          "highContrastLight": "#7A4A20"
+        }
+      },
+      {
+        "id": "tabGroup.lime",
+        "description": "Lime tab group color.",
+        "defaults": {
+          "dark": "#A3E635",
+          "light": "#4D7C0F",
+          "highContrast": "#A3E635",
+          "highContrastLight": "#4D7C0F"
+        }
+      },
+      {
+        "id": "tabGroup.indigo",
+        "description": "Indigo tab group color.",
+        "defaults": {
+          "dark": "#818CF8",
+          "light": "#4338CA",
+          "highContrast": "#818CF8",
+          "highContrastLight": "#4338CA"
+        }
+      },
+      {
+        "id": "tabGroup.gray",
+        "description": "Gray tab group color.",
+        "defaults": {
+          "dark": "#9CA3AF",
+          "light": "#4B5563",
+          "highContrast": "#9CA3AF",
+          "highContrastLight": "#4B5563"
+        }
+      }
+    ],
     "configuration": {
       "title": "Tab Group",
       "properties": {

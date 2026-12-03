@@ -8,7 +8,9 @@ function activate(context: vscode.ExtensionContext) {
   const writeQueue = new SerialTaskQueue();
   const workspaceStateStore = new WorkspaceStateStore(context.workspaceState, writeQueue);
   const savedGroupsStore = new SavedGroupsStore(context.workspaceState, writeQueue);
-  context.subscriptions.push(new TabsView(workspaceStateStore, savedGroupsStore));
+  context.subscriptions.push(
+    new TabsView(workspaceStateStore, savedGroupsStore, context.extensionUri),
+  );
 }
 
 function deactivate() {}

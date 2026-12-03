@@ -23,7 +23,12 @@ import { RecentTabsTreeDataProvider } from './RecentTabsTreeDataProvider';
 import { SavedGroupsTreeDataProvider, SavedGroupsTreeItem } from './SavedGroupsTreeDataProvider';
 import { Disposable } from '../utils/disposable';
 import { ContextKeys, setContext } from '../utils/context';
-import { GroupColorId, groupColorOptions } from '../utils/color';
+import {
+  getColorSwatchPaths,
+  GroupColorId,
+  GroupColorOption,
+  groupColorOptions,
+} from '../utils/color';
 import { getSavedTabId, getSavedTabLabel, getSavedTabUri } from '../utils/savedTab';
 import {
   findSavedGroupForSource,
@@ -76,6 +81,7 @@ export class TabsView extends Disposable {
   constructor(
     private readonly workspaceStateStore: WorkspaceStateStore,
     private readonly savedGroupsStore: SavedGroupsStore,
+    private readonly extensionUri: vscode.Uri,
   ) {
     super();
 
@@ -240,7 +246,8 @@ export class TabsView extends Disposable {
 
         const selectedColor = await vscode.window.showQuickPick<GroupColorQuickPickItem>(
           groupColorOptions.map(color => ({
-            label: `${color.swatch} ${color.label}`,
+            label: color.label,
+            iconPath: this.getColorSwatch(color),
             description: color.id === targetGroup.colorId ? 'Current color' : undefined,
             colorId: color.id,
           })),
@@ -627,6 +634,14 @@ export class TabsView extends Disposable {
       { id: `saved-folder:${folder.id}`, label: folder.label, colorId: '', collapsed: false },
       tabs,
     );
+  }
+
+  private getColorSwatch(color: GroupColorOption): { light: vscode.Uri; dark: vscode.Uri } {
+    const { light, dark } = getColorSwatchPaths(color);
+    return {
+      light: vscode.Uri.joinPath(this.extensionUri, light),
+      dark: vscode.Uri.joinPath(this.extensionUri, dark),
+    };
   }
 
   private collectFolderTabs(folder: Folder): Tab[] {
