@@ -271,7 +271,7 @@ suite('Tab Group extension', () => {
       {
         command: 'tabsTreeView.tab.removeFromGroup',
         when: `${liveViews} && viewItem == 'grouped-tab'`,
-        groups: ['inline@0', '1_manage@0'],
+        groups: ['1_manage@0'],
       },
       {
         command: 'tabsTreeView.tab.close',

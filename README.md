@@ -16,7 +16,7 @@ Organize editor tabs into persistent, named groups from the Tab Group activity-b
 - Use Manual Reorder in List view to reorder tabs and groups without changing group membership.
 - Sort tabs by file URI and groups by name, across the whole tree or within one group.
 - Sort saved groups by name from the Saved Groups panel.
-- Close selected tabs with the inline tree action, a live group from its context menu, or either with Ctrl+Backspace/Ctrl+Delete (Cmd+Backspace/Cmd+Delete on macOS) when the item is focused in Tabs or Recent Tabs.
+- Close selected tabs with the row's close button, a live group from its context menu, or either with Ctrl+Backspace/Ctrl+Delete (Cmd+Backspace/Cmd+Delete on macOS) when the item is focused in Tabs or Recent Tabs.
 - Rename, recolor, move, sort, save, ungroup, or close a group from its context menu. Change Color is also the group's row button, and clicking a group selects it while its arrow expands or collapses it.
 - Add tabs or live tab groups to GitHub Copilot Chat as file attachments.
 - Collapse and expand all live groups, or toggle all saved snapshots in the Saved Groups panel.

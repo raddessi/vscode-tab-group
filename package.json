@@ -402,11 +402,6 @@
         {
           "command": "tabsTreeView.tab.removeFromGroup",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem == 'grouped-tab'",
-          "group": "inline@0"
-        },
-        {
-          "command": "tabsTreeView.tab.removeFromGroup",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem == 'grouped-tab'",
           "group": "1_manage@0"
         },
         {
