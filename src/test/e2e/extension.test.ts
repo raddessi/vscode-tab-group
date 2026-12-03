@@ -198,7 +198,7 @@ suite('Tab Group extension', () => {
   });
 
   test('exposes readable group command IDs and retains compatibility aliases', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group')!;
+    const extension = vscode.extensions.getExtension('raddessi.tab-group')!;
     await extension.activate();
     const commands = await vscode.commands.getCommands(true);
     const commandIds = [
@@ -237,7 +237,7 @@ suite('Tab Group extension', () => {
   });
 
   test('exposes tab and group actions in both hover and context menus', () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group')!;
+    const extension = vscode.extensions.getExtension('raddessi.tab-group')!;
     const menus = extension.packageJSON.contributes.menus['view/item/context'] as Array<{
       command: string;
       when: string;
@@ -283,7 +283,7 @@ suite('Tab Group extension', () => {
   });
 
   test('adds saved groups and files to chat without reopening or modifying them', async () => {
-    await vscode.extensions.getExtension('jiapeiyao.tab-group')!.activate();
+    await vscode.extensions.getExtension('raddessi.tab-group')!.activate();
     const firstUri = vscode.Uri.file(join(tmpdir(), 'tab-group-chat-saved.md'));
     const secondUri = vscode.Uri.parse('vscode-remote://ssh-remote+workspace/project/notes.md');
     const savedGroup: SavedGroup = {
@@ -341,7 +341,7 @@ suite('Tab Group extension', () => {
   });
 
   test('adds tabs and groups to chat in a single deduplicated attachment call', async () => {
-    await vscode.extensions.getExtension('jiapeiyao.tab-group')!.activate();
+    await vscode.extensions.getExtension('raddessi.tab-group')!.activate();
     const root = vscode.Uri.file(join(__dirname, '../../..'));
     const firstUri = vscode.Uri.joinPath(root, 'README.md');
     const secondUri = vscode.Uri.joinPath(root, 'package.json');
@@ -421,7 +421,7 @@ suite('Tab Group extension', () => {
   });
 
   test('activates and registers its tab-group commands', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
 
     assert.ok(extension, 'The Tab Group extension should be available to the extension host.');
     await extension.activate();
@@ -750,7 +750,7 @@ suite('Tab Group extension', () => {
   });
 
   test('ignores a tab close command without a tree item argument', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
 
     assert.ok(extension, 'The Tab Group extension should be available to the extension host.');
     await extension.activate();
@@ -761,7 +761,7 @@ suite('Tab Group extension', () => {
   });
 
   test('closes all native tabs when the close command receives a live group', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
     const firstUri = vscode.Uri.file(
       join(tmpdir(), `tab-group-close-group-first-${Date.now()}.txt`),
     );
@@ -802,7 +802,7 @@ suite('Tab Group extension', () => {
   });
 
   test('derives nested folder trees for root and grouped tabs', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
     assert.ok(extension, 'The Tab Group extension should be available to the extension host.');
     await extension.activate();
 
@@ -946,7 +946,7 @@ suite('Tab Group extension', () => {
   });
 
   test('keeps root and group URI sort directions independent', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
     const firstGroup: Group = {
       type: TreeItemType.Group,
       parentId: null,
@@ -1099,7 +1099,7 @@ suite('Tab Group extension', () => {
   });
 
   test('recognizes notebook editor tabs', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
 
     assert.ok(extension, 'The Tab Group extension should be available to the extension host.');
     await extension.activate();
@@ -1501,7 +1501,7 @@ suite('Tab Group extension', () => {
   });
 
   test('recognizes notebook diff editor tabs', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
 
     assert.ok(extension, 'The Tab Group extension should be available to the extension host.');
     await extension.activate();
@@ -1636,7 +1636,7 @@ suite('Tab Group extension', () => {
   });
 
   test('saves restorable tabs while skipping live-only system tabs', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
     const testId = `${Date.now()}-${process.pid}`;
     const uri = vscode.Uri.file(join(tmpdir(), `tab-group-save-system-tab-${testId}.txt`));
     const groupId = `tab-group-save-system-tab-${testId}`;
@@ -1728,7 +1728,7 @@ suite('Tab Group extension', () => {
   });
 
   test('saves the same live group twice without asking for a snapshot name', async () => {
-    const extension = vscode.extensions.getExtension('jiapeiyao.tab-group');
+    const extension = vscode.extensions.getExtension('raddessi.tab-group');
     const uri = vscode.Uri.file(join(tmpdir(), `tab-group-save-without-name-${Date.now()}.txt`));
     const groupId = `tab-group-save-without-name-${Date.now()}`;
     const group: Group = {
