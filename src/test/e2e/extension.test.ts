@@ -12,6 +12,7 @@ import {
   reopenSavedTab,
   toSavedTab,
 } from '../../providers/TabTypeHandler';
+import { GroupColorDecorationProvider } from '../../providers/GroupColorDecorationProvider';
 import { RecentTabsTreeDataProvider } from '../../providers/RecentTabsTreeDataProvider';
 import {
   getNativeTabs,
@@ -1095,6 +1096,37 @@ suite('Tab Group extension', () => {
       await Promise.all(
         [firstUri, secondUri].map(uri => vscode.workspace.fs.delete(uri, { useTrash: false })),
       );
+    }
+  });
+
+  test('decorates a grouped file with its group color and path and no badge', async () => {
+    const uri = vscode.Uri.file(join(tmpdir(), `tab-group-decoration-${Date.now()}.txt`));
+    const tab: Tab = { type: TreeItemType.Tab, groupId: 'decorated', id: uri.toString() };
+    const group: Group = {
+      type: TreeItemType.Group,
+      parentId: null,
+      id: 'decorated',
+      colorId: 'charts.red',
+      label: 'Decorated',
+      children: [tab],
+      collapsed: false,
+    };
+    const provider = new GroupColorDecorationProvider(() => [group]);
+
+    await vscode.workspace.fs.writeFile(uri, Buffer.from('decorated'));
+    try {
+      await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
+      provider.refresh();
+
+      const decoration = provider.provideFileDecoration(uri);
+      assert.ok(decoration, 'The grouped file should be decorated.');
+      assert.equal(decoration.badge, undefined);
+      assert.equal(decoration.tooltip, 'Tab group: Decorated');
+      assert.ok(decoration.color instanceof vscode.ThemeColor);
+    } finally {
+      provider.dispose();
+      await closeTabs([uri.toString()]);
+      await vscode.workspace.fs.delete(uri, { useTrash: false });
     }
   });
 

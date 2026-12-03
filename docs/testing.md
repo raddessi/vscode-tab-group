@@ -80,6 +80,13 @@ In a test repository with the separate review and required-check rulesets, verif
 - Reload the window and confirm the nesting, order and collapsed state of every level are restored.
 - In Tree view, confirm subgroups appear inside their parent alongside its folder tree.
 
+### Group Colors On Editor Tabs
+
+- Group a text file and confirm its editor tab label shows the group color with no badge, and hovering the tab shows the group path.
+- Change the group color and confirm the editor tab updates. Move the file to a group with another color, then remove it from all groups, and confirm the tab follows each change.
+- Group a diff or Settings tab and confirm it stays undecorated.
+- Turn off `tabGroup.colorEditorTabs` and confirm every decoration disappears, then turn it back on.
+
 ### Tab And Group Actions
 
 - In both List and Tree views, right-click a grouped tab and confirm **Remove from Group** and **Close** appear. An ungrouped tab should offer **Close**, but not **Remove from Group**. Repeat using the keyboard context menu and confirm the existing hover buttons remain available.

@@ -46,6 +46,16 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "configuration": {
+      "title": "Tab Group",
+      "properties": {
+        "tabGroup.colorEditorTabs": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show each grouped file in its group's color, with the group path in its tooltip, on editor tabs and wherever else VS Code shows the file. Applies to text, custom editor and notebook tabs. Editor tab colors also require `#workbench.editor.decorations.colors#`."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {

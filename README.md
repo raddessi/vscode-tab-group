@@ -9,6 +9,7 @@ Organize editor tabs into persistent, named groups from the Tab Group activity-b
 - Drag one or more tabs onto a tab or group to create and populate a named group.
 - Nest groups inside groups to any depth by dragging a group onto another group.
 - Choose a distinct color for each group.
+- See each grouped file's group color on its editor tab, with the group path in the tooltip. Turn this off with the `tabGroup.colorEditorTabs` setting.
 - Drag tabs or groups to the view background to move them to the top level.
 - Keep the visible Tabs view selection synchronized with the active supported editor tab, opening only its containing group and folder path.
 - Switch the Tabs view between a GitLens-style file tree and a flat list from the view overflow menu.
