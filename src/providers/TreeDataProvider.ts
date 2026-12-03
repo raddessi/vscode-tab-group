@@ -235,9 +235,19 @@ export class TreeDataProvider
         return; // should not have slot in group mode
       }
 
+      // A drop gives no position, so a group dropped onto a sibling reorders and onto any other
+      // group nests.
       const draggedGroups = draggeds.filter(isGroup);
-      if (draggedGroups.length > 0 && !this.treeState.nestGroups(target, draggedGroups)) {
-        return;
+      if (draggedGroups.length > 0) {
+        const moved =
+          target &&
+          isGroup(target) &&
+          draggedGroups.every(group => group.parentId === target.parentId)
+            ? this.treeState.placeGroupsBefore(target, draggedGroups)
+            : this.treeState.nestGroups(target, draggedGroups);
+        if (!moved) {
+          return;
+        }
       }
       this.doHandleGrouping(target, draggeds.filter<Tab>(isTab));
     }
@@ -369,6 +379,18 @@ export class TreeDataProvider
     this.treeState.group(group, tabs);
     this.triggerStateChange();
     return group;
+  }
+
+  /** See {@link TreeState.getMoveTargets}. */
+  public getMoveTargets(groups: Group[]): Array<{ group: Group; path: string[] }> {
+    return this.treeState.getMoveTargets(groups);
+  }
+
+  /** Moves groups into `target` as its last children, or to the end of the root. */
+  public moveGroups(target: Group | undefined, groups: Group[]): void {
+    if (this.treeState.nestGroups(target, groups)) {
+      this.triggerStateChange();
+    }
   }
 
   public getDescendantTabs(group: Group): Tab[] {

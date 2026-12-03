@@ -787,6 +787,60 @@ describe('TreeState nesting', () => {
   });
 });
 
+describe('TreeState group reordering and move targets', () => {
+  function createSiblings() {
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(id =>
+      nest(createGroup(id), createTab(`${id}-tab`)),
+    );
+    const parent = nest(createGroup('parent'), a, b, c, d);
+    const treeState = new TreeState();
+    treeState.setState([parent]);
+    return { treeState, parent, a, b, c, d };
+  }
+
+  test('moves a group up or down to just before a sibling', () => {
+    const { treeState, parent, a, b, c, d } = createSiblings();
+
+    expect(treeState.placeGroupsBefore(b, [d])).toBe(true);
+    expect(parent.children).toEqual([a, d, b, c]);
+
+    expect(treeState.placeGroupsBefore(c, [a])).toBe(true);
+    expect(parent.children).toEqual([d, b, a, c]);
+  });
+
+  test('keeps the display order of several moved groups', () => {
+    const { treeState, parent, a, b, c, d } = createSiblings();
+
+    expect(treeState.placeGroupsBefore(a, [d, b])).toBe(true);
+
+    expect(parent.children).toEqual([b, d, a, c]);
+  });
+
+  test('refuses to reorder a group that is not a sibling of the target', () => {
+    const { treeState, parent, a, b, c, d } = createSiblings();
+
+    expect(treeState.placeGroupsBefore(b, [parent])).toBe(false);
+    expect(treeState.placeGroupsBefore(b, [b])).toBe(false);
+    expect(parent.children).toEqual([a, b, c, d]);
+  });
+
+  test('lists move targets with paths, leaving out the moved groups and their subgroups', () => {
+    const inner = nest(createGroup('inner'), createTab('inner-tab'));
+    const moved = nest(createGroup('moved'), inner);
+    const session = nest(createGroup('main'), createTab('session-tab'));
+    const task = nest(createGroup('task'), session);
+    const other = nest(createGroup('other'), createTab('other-tab'));
+    const treeState = new TreeState();
+    treeState.setState([task, moved, other]);
+
+    expect(treeState.getMoveTargets([moved])).toEqual([
+      { group: task, path: ['task'] },
+      { group: session, path: ['task', 'main'] },
+      { group: other, path: ['other'] },
+    ]);
+  });
+});
+
 describe('TreeState group paths', () => {
   test('reuses the existing groups along a path', () => {
     const tab = createTab('tab');

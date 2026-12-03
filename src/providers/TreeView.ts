@@ -306,6 +306,33 @@ export class TabsView extends Disposable {
     );
 
     this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.group.moveTo',
+        async (group?: Group, selection?: readonly TreeElement[]) => {
+          const target = group ?? this.selectedGroup;
+          if (!target) {
+            return;
+          }
+          const groups = (selection?.includes(target) ? selection : [target]).filter(isGroup);
+
+          const topLevel = { label: 'Top level', group: undefined };
+          const picked = await vscode.window.showQuickPick(
+            [
+              topLevel,
+              ...this.treeDataProvider
+                .getMoveTargets(groups)
+                .map(({ group, path }) => ({ label: path.join(' › '), group })),
+            ],
+            { placeHolder: `Move ${groups.length === 1 ? target.label : 'groups'} to` },
+          );
+          if (picked) {
+            this.treeDataProvider.moveGroups(picked.group, groups);
+          }
+        },
+      ),
+    );
+
+    this._register(
       vscode.commands.registerCommand('tabsTreeView.sortTabsAscending', () =>
         this.sortTabs('ascending'),
       ),

@@ -239,6 +239,11 @@
         "icon": "$(symbol-color)"
       },
       {
+        "command": "tabsTreeView.group.moveTo",
+        "title": "Move to Group...",
+        "icon": "$(move)"
+      },
+      {
         "command": "tabsTreeView.sortTabsAscending",
         "title": "Sort: A to Z",
         "icon": "$(arrow-up)"
@@ -456,6 +461,11 @@
           "group": "1_manage@1"
         },
         {
+          "command": "tabsTreeView.group.moveTo",
+          "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
+          "group": "1_manage@2"
+        },
+        {
           "command": "tabsTreeView.group.close",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
           "group": "inline@5"
@@ -570,6 +580,10 @@
         {
           "command": "tabsTreeView.group.rename",
           "when": "false"
+        },
+        {
+          "command": "tabsTreeView.group.moveTo",
+          "when": "tabGroup.selectedGroup"
         },
         {
           "command": "tabsTreeView.group.sortTabsAscending",

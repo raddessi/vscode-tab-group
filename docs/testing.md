@@ -69,7 +69,9 @@ In a test repository with the separate review and required-check rulesets, verif
 
 ### Nested Groups
 
-- Drag a group onto another group and confirm it appears as that group's last child. Drag a third group onto a tab inside the nested group and confirm it lands just before that tab.
+- Drag a group onto a group with a different parent and confirm it appears as that group's last child. Drag a third group onto a tab inside the nested group and confirm it lands just before that tab.
+- Drag a group onto one of its siblings and confirm it moves to just before that sibling, both upwards and downwards, without nesting.
+- Use **Move to Group...** on a group and confirm the list shows every other group by its full path, leaves out the group and its subgroups, and moves the group to the end of the chosen group. Choose **Top level** and confirm it moves to the end of the top level. Select two groups and confirm both move.
 - Try to drag a group onto one of its own subgroups or tabs and confirm nothing changes.
 - Drag a nested group to the view background and confirm it moves to the end of the top level.
 - Name two groups the same under different parents and confirm both names are accepted. Try the same name for two siblings and confirm the duplicate-name message appears.

@@ -7,7 +7,7 @@ Organize editor tabs into persistent, named groups from the Tab Group activity-b
 ## Features
 
 - Drag one or more tabs onto a tab or group to create and populate a named group.
-- Nest groups inside groups to any depth by dragging a group onto another group.
+- Nest groups inside groups to any depth by dragging a group onto a group at another level, or with **Move to Group...**, and reorder groups by dragging one onto a sibling.
 - Give each new group a random color from the twelve-color palette, using every color once before any repeats, and change it or clear it with **No color** at any time.
 - See each grouped file's group color on its editor tab, with the group path in the tooltip. Turn this off with the `tabGroup.colorEditorTabs` setting.
 - Drag tabs or groups to the view background to move them to the top level.
@@ -31,7 +31,7 @@ Organize editor tabs into persistent, named groups from the Tab Group activity-b
 
 Open the **Tab Group** activity-bar view. Drag tabs directly to group them. Each new group gets the lowest unused default name, such as **Group 1**, prefilled in the naming prompt. Keep it or enter a unique name. Use the view title actions to enable **Manual Reorder** and to collapse, expand, or reset all groups.
 
-Drag a group onto another group to nest it there, or onto a tab to place it just before that tab in the tab's group. A group cannot be dropped inside itself. Group names are unique among the groups that share a parent, so two parents can each hold a group with the same name. **Remove from Group** moves a tab up one level, and **Ungroup** puts a group's tabs and subgroups in its place. **Close Grouped Tabs**, **Save Group...** and **Add to Chat** include every tab beneath the group, and a saved snapshot of a nested group holds all of those tabs as one flat group.
+Drag a group onto one of its siblings to move it just before that sibling, onto a group with a different parent to nest it there, or onto a tab to place it just before that tab in the tab's group. To nest a group inside a sibling, or anywhere else, use **Move to Group...** from its context menu and pick the new parent by its path, or **Top level**. A group cannot be moved inside itself. Group names are unique among the groups that share a parent, so two parents can each hold a group with the same name. **Remove from Group** moves a tab up one level, and **Ungroup** puts a group's tabs and subgroups in its place. **Close Grouped Tabs**, **Save Group...** and **Add to Chat** include every tab beneath the group, and a saved snapshot of a nested group holds all of those tabs as one flat group.
 
 Empty or whitespace-only names generate a unique default. Cancelling the creation prompt keeps its default; cancelling a rename preserves the current name. Existing groups are never renumbered after deletion, sorting, or reload.
 

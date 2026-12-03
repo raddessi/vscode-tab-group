@@ -232,6 +232,43 @@ export class TreeState {
   }
 
   /**
+   * Moves groups that share `target`'s parent to just before `target`, keeping their display
+   * order. Returns false, changing nothing, unless every group is a sibling of `target`.
+   */
+  public placeGroupsBefore(target: Group, groups: Group[]): boolean {
+    const movedGroups = groups.filter(group => group !== target);
+    if (movedGroups.length === 0 || movedGroups.some(group => group.parentId !== target.parentId)) {
+      return false;
+    }
+
+    const container = this.getContainer(target.parentId);
+    movedGroups.sort((a, b) => container.indexOf(a) - container.indexOf(b));
+    movedGroups.forEach(group => this.detach(group));
+    movedGroups.forEach(group => this.insert(group, target.parentId, container.indexOf(target)));
+    return true;
+  }
+
+  /**
+   * The groups that `groups` can move into, in display order, each with its labels from the top
+   * level down. The moved groups and everything beneath them are left out.
+   */
+  public getMoveTargets(groups: Group[]): Array<{ group: Group; path: string[] }> {
+    const targets: Array<{ group: Group; path: string[] }> = [];
+    const visit = (items: Array<Tab | Group>, parentPath: string[]) => {
+      for (const item of items) {
+        if (!isGroup(item) || groups.includes(item)) {
+          continue;
+        }
+        const path = [...parentPath, item.label];
+        targets.push({ group: item, path });
+        visit(item.children, path);
+      }
+    };
+    visit(this.root, []);
+    return targets;
+  }
+
+  /**
    * Returns the group reached by following `levels` down from the root, matching each label
    * against sibling group names and creating any level that is missing at the end of its
    * container. Returns undefined when `levels` holds no non-blank label.

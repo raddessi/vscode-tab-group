@@ -1331,6 +1331,46 @@ suite('Tab Group extension', () => {
     treeDataProvider.dispose();
   });
 
+  test('reorders a group dropped onto a sibling and nests one dropped at another level', async () => {
+    const treeDataProvider = new TreeDataProvider();
+    const createGroupWithTab = (id: string, parentId: string | null): Group => {
+      const group: Group = {
+        type: TreeItemType.Group,
+        parentId,
+        id,
+        colorId: 'charts.blue',
+        label: id,
+        children: [],
+        collapsed: false,
+      };
+      group.children = [{ type: TreeItemType.Tab, groupId: id, id: `${id}-tab` }];
+      return group;
+    };
+    const first = createGroupWithTab('first', null);
+    const second = createGroupWithTab('second', null);
+    const third = createGroupWithTab('third', null);
+    const inner = createGroupWithTab('inner', third.id);
+    third.children.push(inner);
+    const cancellation = new vscode.CancellationTokenSource();
+
+    treeDataProvider.setState([first, second, third]);
+    const reorderTransfer = new vscode.DataTransfer();
+    await treeDataProvider.handleDrag([third], reorderTransfer, cancellation.token);
+    await treeDataProvider.handleDrop(first, reorderTransfer, cancellation.token);
+
+    assert.deepStrictEqual(treeDataProvider.getState(), [third, first, second]);
+
+    const nestTransfer = new vscode.DataTransfer();
+    await treeDataProvider.handleDrag([second], nestTransfer, cancellation.token);
+    await treeDataProvider.handleDrop(inner, nestTransfer, cancellation.token);
+
+    assert.deepStrictEqual(treeDataProvider.getState(), [third, first]);
+    assert.equal(second.parentId, inner.id);
+
+    cancellation.dispose();
+    treeDataProvider.dispose();
+  });
+
   test('sorts root tabs and group children by URI without moving groups', async () => {
     const prefix = `tab-group-sort-${Date.now()}`;
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
