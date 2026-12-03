@@ -67,13 +67,16 @@ async function closeTabs(tabIds: readonly string[]): Promise<void> {
   await vscode.window.tabGroups.close(tabs);
 }
 
+// The compiled tests run from out/test/e2e, three levels below the extension root.
+const extensionUri = vscode.Uri.file(join(__dirname, '../../..'));
+
 function createSavedTextTab(uri: vscode.Uri): SavedTextTab {
   return { kind: 'text', id: uri.toString(), uri: uri.toString() };
 }
 
 suite('Tab Group extension', () => {
   test('gives group rows a click command, so only the twistie expands them', async () => {
-    const provider = new TreeDataProvider();
+    const provider = new TreeDataProvider(extensionUri);
     const group: Group = {
       type: TreeItemType.Group,
       parentId: null,
@@ -94,7 +97,7 @@ suite('Tab Group extension', () => {
   });
 
   test('shows group colors only on icons when creating and refreshing rows', () => {
-    const provider = new TreeDataProvider();
+    const provider = new TreeDataProvider(extensionUri);
     const group: Group = {
       type: TreeItemType.Group,
       parentId: null,
@@ -108,8 +111,10 @@ suite('Tab Group extension', () => {
     try {
       const item = provider.getTreeItem(group);
       assert.equal(item.description, undefined);
-      assert.ok(item.iconPath instanceof vscode.ThemeIcon);
-      assert.equal(item.iconPath.color?.id, 'tabGroup.blue');
+      assert.deepStrictEqual(item.iconPath, {
+        light: vscode.Uri.joinPath(extensionUri, 'media/groups/blue-light.svg'),
+        dark: vscode.Uri.joinPath(extensionUri, 'media/groups/blue-dark.svg'),
+      });
 
       group.colorId = 'charts.green';
       group.label = 'Named group';
@@ -117,15 +122,22 @@ suite('Tab Group extension', () => {
       assert.strictEqual(refreshedItem, item);
       assert.equal(refreshedItem.label, 'Named group');
       assert.equal(refreshedItem.description, undefined);
-      assert.ok(refreshedItem.iconPath instanceof vscode.ThemeIcon);
-      assert.equal(refreshedItem.iconPath.color?.id, 'tabGroup.green');
+      assert.deepStrictEqual(refreshedItem.iconPath, {
+        light: vscode.Uri.joinPath(extensionUri, 'media/groups/green-light.svg'),
+        dark: vscode.Uri.joinPath(extensionUri, 'media/groups/green-dark.svg'),
+      });
+
+      group.colorId = '';
+      const uncoloredItem = provider.getTreeItem(group);
+      assert.ok(uncoloredItem.iconPath instanceof vscode.ThemeIcon);
+      assert.equal(uncoloredItem.iconPath.color, undefined);
     } finally {
       provider.dispose();
     }
   });
 
   test('keeps legacy duplicate-name groups distinct across renames and refreshes', () => {
-    const provider = new TreeDataProvider();
+    const provider = new TreeDataProvider(extensionUri);
     const groups: Group[] = ['first-group', 'second-group'].map((id, index) => ({
       type: TreeItemType.Group,
       parentId: null,
@@ -174,7 +186,7 @@ suite('Tab Group extension', () => {
   });
 
   test('rejects duplicate group names without publishing state changes', () => {
-    const provider = new TreeDataProvider();
+    const provider = new TreeDataProvider(extensionUri);
     const groups: Group[] = ['1', '2'].map((label, index) => {
       const id = `name-validation-group-${index}`;
       return {
@@ -857,7 +869,7 @@ suite('Tab Group extension', () => {
       children: [groupedTab],
       collapsed: false,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     await vscode.workspace.fs.createDirectory(
       vscode.Uri.joinPath(directoryUri, 'src', 'providers'),
@@ -947,7 +959,7 @@ suite('Tab Group extension', () => {
     const secondUri = vscode.Uri.joinPath(directoryUri, 'shared', 'src', 'index.ts');
     const firstTab: Tab = { type: TreeItemType.Tab, groupId: null, id: firstUri.toString() };
     const secondTab: Tab = { type: TreeItemType.Tab, groupId: null, id: secondUri.toString() };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(directoryUri, 'feature', 'src'));
     await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(directoryUri, 'shared', 'src'));
@@ -988,7 +1000,7 @@ suite('Tab Group extension', () => {
       children: [{ type: TreeItemType.Tab, groupId: 'second-group', id: 'second-group-tab' }],
       collapsed: false,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     assert.ok(extension, 'The Tab Group extension should be available to the extension host.');
     await extension.activate();
@@ -1047,7 +1059,7 @@ suite('Tab Group extension', () => {
       children: [{ type: TreeItemType.Tab, groupId, id: uri.toString() }],
       collapsed: false,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
     let refreshes = 0;
 
     await vscode.workspace.fs.writeFile(uri, Buffer.from(uri.fsPath));
@@ -1087,7 +1099,7 @@ suite('Tab Group extension', () => {
       children: [firstTab, secondTab],
       collapsed: true,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     await Promise.all(
       [firstUri, secondUri].map(uri => vscode.workspace.fs.writeFile(uri, Buffer.from(uri.fsPath))),
@@ -1229,7 +1241,7 @@ suite('Tab Group extension', () => {
   });
 
   test('uses one drag payload contract for both tab views', () => {
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
     const recentTabsTreeDataProvider = new RecentTabsTreeDataProvider(
       treeDataProvider,
       new RecentTabs(),
@@ -1300,7 +1312,7 @@ suite('Tab Group extension', () => {
   });
 
   test('accepts a Recent Tabs drag payload in the main tree', async () => {
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
     const recentTabsTreeDataProvider = new RecentTabsTreeDataProvider(
       treeDataProvider,
       new RecentTabs(),
@@ -1325,7 +1337,7 @@ suite('Tab Group extension', () => {
   });
 
   test('does not change group membership while sorting', async () => {
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
     const rootTab: Tab = { type: TreeItemType.Tab, groupId: null, id: 'root' };
     const group: Group = {
       type: TreeItemType.Group,
@@ -1354,7 +1366,7 @@ suite('Tab Group extension', () => {
   });
 
   test('reorders a group dropped onto a sibling and nests one dropped at another level', async () => {
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
     const createGroupWithTab = (id: string, parentId: string | null): Group => {
       const group: Group = {
         type: TreeItemType.Group,
@@ -1424,7 +1436,7 @@ suite('Tab Group extension', () => {
       id: bravoUri.toString(),
     };
     group.children = [groupedDeltaTab, groupedBravoTab];
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     await vscode.workspace.fs.createDirectory(directoryUri);
     await Promise.all(
@@ -1517,7 +1529,7 @@ suite('Tab Group extension', () => {
       children: [],
       collapsed: false,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     zuluGroup.children = [
       { type: TreeItemType.Tab, groupId: zuluGroup.id, id: 'zulu-group-child' },
@@ -1581,7 +1593,7 @@ suite('Tab Group extension', () => {
       children: [{ type: TreeItemType.Tab, groupId: 'blue-group', id: 'blue-tab' }],
       collapsed: false,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     treeDataProvider.setState([yellowGroup, greenGroup, blueGroup]);
 
@@ -1800,7 +1812,7 @@ suite('Tab Group extension', () => {
       children: [systemTab, staleSavedTab],
       collapsed: false,
     };
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
 
     try {
       treeDataProvider.setState([group, restoredTab]);
@@ -1909,7 +1921,7 @@ suite('Tab Group extension', () => {
       label: 'Terminal',
       input: new vscode.TabInputTerminal(),
     } as vscode.Tab;
-    const treeDataProvider = new TreeDataProvider();
+    const treeDataProvider = new TreeDataProvider(extensionUri);
     const systemTabs: vscode.Tab[] = [];
 
     try {

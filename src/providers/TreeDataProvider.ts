@@ -18,7 +18,7 @@ import {
 } from '../models/types';
 import { TreeState } from '../services/TreeState';
 import { getHandler, getNormalizedTabId, matchesTabId } from './TabTypeHandler';
-import { GroupColorId, getGroupColorOption } from '../utils/color';
+import { GroupColorId, getGroupColorOption, getGroupIconPaths } from '../utils/color';
 import { getFilePathDescription } from '../utils/fileTree';
 import {
   compareSortStrings,
@@ -42,7 +42,7 @@ export class TreeDataProvider
   extends Disposable
   implements vscode.TreeDataProvider<TreeElement>, vscode.TreeDragAndDropController<TreeElement>
 {
-  constructor() {
+  constructor(private readonly extensionUri: vscode.Uri) {
     super();
   }
   private _onDidChangeTreeData = this._register(new vscode.EventEmitter<void>());
@@ -143,7 +143,6 @@ export class TreeDataProvider
       return this.treeItemMap[element.id];
     }
 
-    const groupColor = getGroupColorOption(element.colorId);
     if (!this.treeItemMap[element.id]) {
       const treeItem = new vscode.TreeItem(
         element.label,
@@ -153,10 +152,7 @@ export class TreeDataProvider
       );
       treeItem.id = element.id;
       treeItem.contextValue = this.getGroupContextValue(element);
-      treeItem.iconPath = new vscode.ThemeIcon(
-        'layout-sidebar-left',
-        groupColor ? new vscode.ThemeColor(groupColor.themeColorId) : undefined,
-      );
+      treeItem.iconPath = this.getGroupIcon(element);
       // VS Code toggles a tree row on any click unless the row has a command, so this no-op
       // command leaves expanding and collapsing a group to its twistie.
       treeItem.command = { command: groupSelectCommandId, title: '' };
@@ -165,10 +161,7 @@ export class TreeDataProvider
       const treeItem = this.treeItemMap[element.id];
       treeItem.label = element.label;
       treeItem.contextValue = this.getGroupContextValue(element);
-      treeItem.iconPath = new vscode.ThemeIcon(
-        'layout-sidebar-left',
-        groupColor ? new vscode.ThemeColor(groupColor.themeColorId) : undefined,
-      );
+      treeItem.iconPath = this.getGroupIcon(element);
     }
 
     return this.treeItemMap[element.id];
@@ -687,6 +680,22 @@ export class TreeDataProvider
 
   private getGroupSortLabel(group: Group): string {
     return group.label.trim() || getGroupColorOption(group.colorId)?.label || '';
+  }
+
+  /**
+   * A colored group's icon is an image in its color, which stays colored when the row is selected.
+   * An uncolored group uses the plain theme icon.
+   */
+  private getGroupIcon(group: Group): vscode.TreeItem['iconPath'] {
+    const color = getGroupColorOption(group.colorId);
+    if (!color) {
+      return new vscode.ThemeIcon('layout-sidebar-left');
+    }
+    const { light, dark } = getGroupIconPaths(color);
+    return {
+      light: vscode.Uri.joinPath(this.extensionUri, light),
+      dark: vscode.Uri.joinPath(this.extensionUri, dark),
+    };
   }
 
   private getGroupContextValue(group: Group): string {

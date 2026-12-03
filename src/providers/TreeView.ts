@@ -79,7 +79,9 @@ type SavedGroupRestoreResult = {
 type SelectedTabView = 'tabs' | 'recent';
 
 export class TabsView extends Disposable {
-  private treeDataProvider: TreeDataProvider = this._register(new TreeDataProvider());
+  private treeDataProvider: TreeDataProvider = this._register(
+    new TreeDataProvider(this.extensionUri),
+  );
   private recentTabs = new RecentTabs();
   private recentTabsTreeDataProvider = this._register(
     new RecentTabsTreeDataProvider(this.treeDataProvider, this.recentTabs),

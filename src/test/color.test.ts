@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   getColorSwatchPaths,
   getGroupColorOption,
+  getGroupIconPaths,
   getNextColorId,
   groupColorOptions,
 } from '../utils/color';
@@ -45,16 +46,17 @@ describe('group color palette', () => {
   });
 
   test.each(groupColorOptions.map(color => [color.label, color] as const))(
-    'fills the %s swatches with its declared light and dark colors',
+    'draws the %s swatches and group icons in its declared light and dark colors',
     (label, color) => {
       const defaults = manifest.contributes.colors.find(
         declared => declared.id === color.themeColorId,
       )!.defaults;
-      const paths = getColorSwatchPaths(color);
 
-      for (const theme of ['light', 'dark'] as const) {
-        const svg = readFileSync(join(extensionRoot, paths[theme]), 'utf8');
-        expect(svg).toContain(`fill="${defaults[theme]}"`);
+      for (const paths of [getColorSwatchPaths(color), getGroupIconPaths(color)]) {
+        for (const theme of ['light', 'dark'] as const) {
+          const svg = readFileSync(join(extensionRoot, paths[theme]), 'utf8');
+          expect(svg).toContain(`fill="${defaults[theme]}"`);
+        }
       }
     },
   );

@@ -85,6 +85,7 @@ In a test repository with the separate review and required-check rulesets, verif
 ### Group Colors On Editor Tabs
 
 - Group a text file and confirm its editor tab label shows the group color with no badge, and hovering the tab shows the group path.
+- Select a colored group and confirm its icon keeps the group color. Clear its color with **No color** and confirm the plain group icon appears.
 - Change the group color and confirm the editor tab updates. Move the file to a group with another color, then remove it from all groups, and confirm the tab follows each change.
 - Group a diff or Settings tab and confirm it stays undecorated.
 - Turn off `tabGroup.colorEditorTabs` and confirm every decoration disappears, then turn it back on.

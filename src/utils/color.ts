@@ -47,9 +47,23 @@ export function getGroupColorOption(colorId: string): GroupColorOption | undefin
  * color's light-theme and dark-theme default. Quick picks ignore theme icon colors, so the color
  * picker shows these instead.
  */
-export function getColorSwatchPaths(color: GroupColorOption): { light: string; dark: string } {
+export function getColorSwatchPaths(color: GroupColorOption): ThemedImagePaths {
+  return getThemedImagePaths('media/colors', color);
+}
+
+/**
+ * Paths, relative to the extension root, of the group icon images in a color. A selected tree row
+ * draws a theme icon in the plain foreground color, so colored groups use these images instead.
+ */
+export function getGroupIconPaths(color: GroupColorOption): ThemedImagePaths {
+  return getThemedImagePaths('media/groups', color);
+}
+
+export type ThemedImagePaths = { readonly light: string; readonly dark: string };
+
+function getThemedImagePaths(directory: string, color: GroupColorOption): ThemedImagePaths {
   const name = color.themeColorId.replace(/^tabGroup\./, '');
-  return { light: `media/colors/${name}-light.svg`, dark: `media/colors/${name}-dark.svg` };
+  return { light: `${directory}/${name}-light.svg`, dark: `${directory}/${name}-dark.svg` };
 }
 
 /**
