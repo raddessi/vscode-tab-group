@@ -436,11 +436,14 @@ export class TabsView extends Disposable {
     );
 
     this._register(
-      vscode.commands.registerCommand('tabsTreeView.group.close', (group: Group) =>
-        vscode.window.tabGroups.close(
-          this.treeDataProvider.getDescendantTabs(group).flatMap(tab => getNativeTabs(tab)),
-        ),
-      ),
+      vscode.commands.registerCommand('tabsTreeView.group.close', async (group: Group) => {
+        const tabs = this.treeDataProvider.getDescendantTabs(group);
+        await vscode.window.tabGroups.close(tabs.flatMap(tab => getNativeTabs(tab)));
+        // A tab whose save prompt was cancelled stays open, and so does its group.
+        if (tabs.every(tab => getNativeTabs(tab).length === 0)) {
+          this.treeDataProvider.removeGroup(group);
+        }
+      }),
     );
 
     this._register(

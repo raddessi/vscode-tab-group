@@ -76,7 +76,8 @@ In a test repository with the separate review and required-check rulesets, verif
 - Drag a nested group to the view background and confirm it moves to the end of the top level.
 - Name two groups the same under different parents and confirm both names are accepted. Try the same name for two siblings and confirm the duplicate-name message appears.
 - Use **Remove from Group** on a tab in a nested group and confirm it moves up one level, just after its group. Use **Ungroup** on a nested group and confirm its tabs and subgroups take its place.
-- Use **Close Grouped Tabs** on a parent group and confirm every tab beneath it closes, then confirm the emptied groups disappear.
+- Close the last file of a nested group and confirm the group and every parent left without a tab stay in the tree, collapsed, keeping their names and colors. Reopen a file into the group and confirm it reappears there.
+- Use **Close Grouped Tabs** on a parent group and confirm every tab beneath it closes and the group and its subgroups are removed. Use it on an empty group and confirm the group is removed. With a modified file in the group, cancel its save prompt and confirm the group stays.
 - Save a nested group and confirm the snapshot lists every tab beneath it.
 - Collapse a parent group, activate an editor tab inside a nested child, and confirm the path to it expands and the tab is selected.
 - Reload the window and confirm the nesting, order and collapsed state of every level are restored.
@@ -137,7 +138,7 @@ In a test repository with the separate review and required-check rulesets, verif
 - Expand the saved snapshot and confirm each saved file appears as a read-only child item.
 - Save two files with the same name from different folders and confirm their child items show the shortest distinguishing parent paths.
 - Remove one tab from the same live group, save it again, and confirm the existing snapshot updates its tab count instead of creating a second snapshot.
-- Close both native editor tabs and confirm the live group disappears from the Tabs view.
+- Close both native editor tabs and confirm the live group stays in the Tabs view, empty and collapsed.
 - Use the snapshot's folder action and confirm both files reopen in a group with the saved label, color, order, and collapsed state.
 - Add another restorable tab to that live group, restore the snapshot again, and confirm the extra tab returns to the root list while the restored group matches the snapshot.
 - Restore the snapshot when one of its files is already open and confirm the file is reused instead of duplicated.

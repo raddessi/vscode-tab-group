@@ -136,6 +136,53 @@ suite('Tab Group extension', () => {
     }
   });
 
+  test('gives an empty group its own collapsed row, and its usual row once it has a tab', () => {
+    const provider = new TreeDataProvider(extensionUri);
+    const tab: Tab = { type: TreeItemType.Tab, groupId: 'session', id: 'session-tab' };
+    const session: Group = {
+      type: TreeItemType.Group,
+      parentId: 'task',
+      id: 'session',
+      label: 'session',
+      colorId: '',
+      collapsed: false,
+      children: [tab],
+    };
+    const task: Group = {
+      type: TreeItemType.Group,
+      parentId: null,
+      id: 'task',
+      label: 'task',
+      colorId: '',
+      collapsed: false,
+      children: [session],
+    };
+
+    try {
+      provider.setState([task]);
+      assert.equal(provider.getTreeItem(task).id, 'task');
+      assert.equal(
+        provider.getTreeItem(task).collapsibleState,
+        vscode.TreeItemCollapsibleState.Expanded,
+      );
+
+      session.children = [];
+      task.collapsed = true;
+      assert.equal(provider.getTreeItem(task).id, 'task:empty');
+      assert.equal(
+        provider.getTreeItem(task).collapsibleState,
+        vscode.TreeItemCollapsibleState.Collapsed,
+      );
+      assert.equal(provider.getTreeItem(session).id, 'session:empty');
+      assert.equal(
+        provider.getTreeItem(session).collapsibleState,
+        vscode.TreeItemCollapsibleState.None,
+      );
+    } finally {
+      provider.dispose();
+    }
+  });
+
   test('keeps legacy duplicate-name groups distinct across renames and refreshes', () => {
     const provider = new TreeDataProvider(extensionUri);
     const groups: Group[] = ['first-group', 'second-group'].map((id, index) => ({

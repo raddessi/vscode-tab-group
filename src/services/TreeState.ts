@@ -18,6 +18,8 @@ export class TreeState {
   private root: Array<Tab | Group> = [];
   private groupMap: Record<string, Group> = {};
   private tabMap: Record<string, Tab> = {};
+  /** Groups seen with no tab beneath them, so each is collapsed once, when it becomes empty. */
+  private emptyGroupIds = new Set<string>();
 
   /**
    * Replaces the tree. Each item's `groupId` or `parentId` is set from its position, which also
@@ -28,6 +30,11 @@ export class TreeState {
     this.tabMap = {};
     this.groupMap = {};
     this.indexItems(this.root, null);
+    this.emptyGroupIds = new Set(
+      Object.values(this.groupMap)
+        .filter(group => this.isEmptyGroup(group))
+        .map(group => group.id),
+    );
   }
 
   private indexItems(items: Array<Tab | Group>, containerId: string | null) {
@@ -44,28 +51,48 @@ export class TreeState {
   }
 
   public getState(): Array<Tab | Group> {
-    this.removeEmptyGroups(this.root);
+    this.collapseNewlyEmptyGroups();
     return this.root;
   }
 
-  /** Removes every group, at any depth, that has no tab beneath it. */
-  private removeEmptyGroups(items: Array<Tab | Group>) {
-    for (let index = items.length - 1; index >= 0; index--) {
-      const item = items[index];
-      if (!isGroup(item)) {
-        continue;
-      }
-      this.removeEmptyGroups(item.children);
-      if (item.children.length === 0) {
-        items.splice(index, 1);
-        delete this.groupMap[item.id];
+  /** Whether no tab lies anywhere beneath the group. */
+  public isEmptyGroup(group: Group): boolean {
+    return this.getDescendantTabs(group).length === 0;
+  }
+
+  /**
+   * Collapses each group that has lost its last tab since it was last seen. An empty group stays
+   * in the tree, keeping its name, color and position, until it is removed explicitly.
+   */
+  private collapseNewlyEmptyGroups() {
+    for (const group of Object.values(this.groupMap)) {
+      if (!this.isEmptyGroup(group)) {
+        this.emptyGroupIds.delete(group.id);
+      } else if (!this.emptyGroupIds.has(group.id)) {
+        group.collapsed = true;
+        this.emptyGroupIds.add(group.id);
       }
     }
   }
 
+  /** Removes the group with everything beneath it. */
+  public removeGroup(group: Group) {
+    this.detach(group);
+    const forget = (item: Tab | Group) => {
+      if (isTab(item)) {
+        delete this.tabMap[item.id];
+        return;
+      }
+      delete this.groupMap[item.id];
+      this.emptyGroupIds.delete(item.id);
+      item.children.forEach(forget);
+    };
+    forget(group);
+  }
+
   getChildren(element?: Tab | Group): Array<Tab | Group> | null {
     if (!element) {
-      this.removeEmptyGroups(this.root);
+      this.collapseNewlyEmptyGroups();
       return this.root;
     }
     if (element.type === TreeItemType.Tab) {

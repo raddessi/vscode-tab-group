@@ -144,27 +144,30 @@ export class TreeDataProvider
     }
 
     if (!this.treeItemMap[element.id]) {
-      const treeItem = new vscode.TreeItem(
-        element.label,
-        element.collapsed
-          ? vscode.TreeItemCollapsibleState.Collapsed
-          : vscode.TreeItemCollapsibleState.Expanded,
-      );
-      treeItem.id = element.id;
-      treeItem.contextValue = this.getGroupContextValue(element);
-      treeItem.iconPath = this.getGroupIcon(element);
+      const treeItem = new vscode.TreeItem(element.label);
       // VS Code toggles a tree row on any click unless the row has a command, so this no-op
       // command leaves expanding and collapsing a group to its twistie.
       treeItem.command = { command: groupSelectCommandId, title: '' };
       this.treeItemMap[element.id] = treeItem;
-    } else {
-      const treeItem = this.treeItemMap[element.id];
-      treeItem.label = element.label;
-      treeItem.contextValue = this.getGroupContextValue(element);
-      treeItem.iconPath = this.getGroupIcon(element);
     }
 
-    return this.treeItemMap[element.id];
+    const treeItem = this.treeItemMap[element.id];
+    treeItem.label = element.label;
+    treeItem.contextValue = this.getGroupContextValue(element);
+    treeItem.iconPath = this.getGroupIcon(element);
+    // VS Code reads a row's collapsible state only when it first creates the row, so an empty
+    // group gets its own row id: the row is recreated, collapsed, when the group loses its last
+    // tab, and again, as stored, when it gains one.
+    const isEmpty = this.treeState.isEmptyGroup(element);
+    treeItem.id = isEmpty ? `${element.id}:empty` : element.id;
+    treeItem.collapsibleState =
+      element.children.length === 0
+        ? vscode.TreeItemCollapsibleState.None
+        : element.collapsed
+          ? vscode.TreeItemCollapsibleState.Collapsed
+          : vscode.TreeItemCollapsibleState.Expanded;
+
+    return treeItem;
   }
 
   getParent(element: TreeElement): TreeElement | undefined {
@@ -421,6 +424,16 @@ export class TreeDataProvider
   public ungroup(group: Group): void {
     this.treeState.ungroup(group);
     this.triggerStateChange();
+  }
+
+  /** Removes the group with everything beneath it. */
+  public removeGroup(group: Group): void {
+    this.treeState.removeGroup(group);
+    this.triggerStateChange();
+  }
+
+  public isEmptyGroup(group: Group): boolean {
+    return this.treeState.isEmptyGroup(group);
   }
 
   public restoreGroup(

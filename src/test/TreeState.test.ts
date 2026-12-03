@@ -459,7 +459,8 @@ describe('TreeState saved group restoration', () => {
       children: [secondTab, firstTab],
     });
     expect(restoredGroup?.id).not.toBe(previousGroup.id);
-    expect(treeState.getState()).toEqual([remainingTab, restoredGroup]);
+    expect(treeState.getState()).toEqual([previousGroup, remainingTab, restoredGroup]);
+    expect(previousGroup).toMatchObject({ children: [], collapsed: true });
   });
 
   test('reuses a saved group source id instead of creating a second live group', () => {
@@ -641,9 +642,9 @@ describe('TreeState nesting', () => {
 
     expect(treeState.nestGroups(undefined, [task, session])).toBe(true);
 
-    expect(treeState.getState()).toEqual([rootTab, task]);
+    expect(treeState.getState()).toEqual([project, rootTab, task]);
     expect(task.children).toContain(session);
-    expect(treeState.getGroup(project.id)).toBeUndefined();
+    expect(project).toMatchObject({ children: [], collapsed: true });
   });
 
   test('joins a tab dropped onto a nested tab to that tab group', () => {
@@ -691,16 +692,60 @@ describe('TreeState nesting', () => {
     expect(project.children).toEqual([task]);
   });
 
-  test('prunes groups left with no tab beneath them', () => {
-    const { treeState, sessionTab, otherSessionTab, taskTab, project, rootTab } = createTree();
+  test('keeps and collapses each group left with no tab beneath it', () => {
+    const { treeState, sessionTab, otherSessionTab, taskTab, project, task, session, rootTab } =
+      createTree();
 
     treeState.deleteTab(sessionTab.id);
     treeState.deleteTab(otherSessionTab.id);
     expect(treeState.getState()).toEqual([project, rootTab]);
+    expect(session.collapsed).toBe(true);
+    expect(task.collapsed).toBe(false);
 
     treeState.deleteTab(taskTab.id);
-    expect(treeState.getState()).toEqual([rootTab]);
-    expect(treeState.getGroup(project.id)).toBeUndefined();
+    expect(treeState.getState()).toEqual([project, rootTab]);
+    expect(treeState.isEmptyGroup(project)).toBe(true);
+    expect(task.collapsed).toBe(true);
+    expect(project.collapsed).toBe(true);
+  });
+
+  test('collapses an empty group once, and again only after it regains a tab', () => {
+    const { treeState, sessionTab, session } = createTree();
+
+    treeState.deleteTab(sessionTab.id);
+    treeState.getState();
+    treeState.setCollapsedState(session, false);
+    treeState.getState();
+    expect(session.collapsed).toBe(false);
+
+    treeState.appendTab('returning');
+    treeState.group(session, [treeState.getTab('returning')!]);
+    treeState.getState();
+    treeState.deleteTab('returning');
+    treeState.getState();
+    expect(session.collapsed).toBe(true);
+  });
+
+  test('leaves empty groups loaded from state as they were stored', () => {
+    const empty = createGroup('empty');
+    const treeState = new TreeState();
+    treeState.setState([empty]);
+
+    treeState.getState();
+
+    expect(empty.collapsed).toBe(false);
+  });
+
+  test('removes a group with everything beneath it', () => {
+    const { treeState, project, task, session, sessionTab, rootTab } = createTree();
+
+    treeState.removeGroup(task);
+
+    expect(project.children).toEqual([]);
+    expect(treeState.getGroup(task.id)).toBeUndefined();
+    expect(treeState.getGroup(session.id)).toBeUndefined();
+    expect(treeState.getTab(sessionTab.id)).toBeUndefined();
+    expect(treeState.getState()).toEqual([project, rootTab]);
   });
 
   test('requires group names to be unique among siblings only', () => {
@@ -925,7 +970,7 @@ describe('TreeState group paths', () => {
     expect(created.colorId).toBe('charts.red');
   });
 
-  test('moves tabs into a created path, leaving no empty group behind', () => {
+  test('moves tabs into a created path, keeping the emptied group collapsed', () => {
     const tab = createTab('tab');
     const old = nest(createGroup('old'), tab);
     const treeState = new TreeState();
@@ -934,8 +979,21 @@ describe('TreeState group paths', () => {
     treeState.group(treeState.ensureGroupPath(['project', 'main'])!, [tab]);
 
     const state = treeState.getState();
-    expect(state).toHaveLength(1);
-    expect((state[0] as Group).label).toBe('project');
+    expect(state.map(item => (item as Group).label)).toEqual(['old', 'project']);
+    expect(old).toMatchObject({ children: [], collapsed: true });
     expect(treeState.getParent(tab)?.label).toBe('main');
+  });
+
+  test('reuses an empty group on a path, keeping its color', () => {
+    const tab = createTab('tab');
+    const session = nest(createGroup('main'), tab);
+    session.colorId = 'charts.red';
+    const treeState = new TreeState();
+    treeState.setState([session]);
+    treeState.deleteTab(tab.id);
+    treeState.getState();
+
+    expect(treeState.ensureGroupPath(['main'])).toBe(session);
+    expect(session.colorId).toBe('charts.red');
   });
 });
