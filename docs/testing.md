@@ -61,6 +61,7 @@ In a test repository with the separate review and required-check rulesets, verif
 - With **Group 1** and **Group 3** already used, create another group and confirm its default is **Group 2**. Remove **Group 1** and confirm surviving groups keep their names after reordering and reloading.
 - Confirm each tab appears exactly once in the tree.
 - Drag another root tab onto the group and confirm it joins that group.
+- Right-click a tab inside a nested group and use **Add to New Group...**. Confirm a new group appears in that tab's place, inside the same parent, holding the tab, and that the naming prompt is prefilled with **Group N**. Select a tab elsewhere as well and confirm both move into the new group. Repeat on a root tab and confirm the group appears at the root.
 - Drag a grouped tab onto the view background and confirm it returns to the root list.
 - Select a group, use the top-right **Change Group Color** action (or the group item action), choose a color, and confirm the colored group icon and color name update.
 - Name a group **1**, then try naming a new group **1** or entering the same name with surrounding spaces. Confirm the input reports **A group with this name already exists.** and requires a distinct name or cancellation.

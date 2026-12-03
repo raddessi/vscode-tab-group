@@ -260,6 +260,23 @@ export class TabsView extends Disposable {
       ),
     );
 
+    this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.tab.addToNewGroup',
+        async (tab?: Tab, selection?: readonly TreeElement[]) => {
+          if (!tab) {
+            return;
+          }
+          // The clicked tab comes first, so the new group takes its place.
+          const others = (selection?.includes(tab) ? selection : [])
+            .filter(isTab)
+            .filter(selected => selected !== tab);
+          await this.treeDataProvider.addToNewGroup([tab, ...others]);
+          setContext(ContextKeys.AllCollapsed, this.treeDataProvider.isAllCollapsed());
+        },
+      ),
+    );
+
     this._register(vscode.commands.registerCommand(groupSelectCommandId, () => undefined));
 
     this._register(

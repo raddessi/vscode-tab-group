@@ -226,6 +226,21 @@ export class TreeState {
   }
 
   /**
+   * Creates a group where the first tab sits, in that tab's group or the root, and moves the tabs
+   * into it in order. Returns undefined when there are no tabs.
+   */
+  public groupInNewGroup(tabs: Tab[]): Group | undefined {
+    if (tabs.length === 0) {
+      return undefined;
+    }
+    const containerId = tabs[0].groupId;
+    const group = this.createGroup(containerId);
+    this.insert(group, containerId, this.getContainer(containerId).indexOf(tabs[0]));
+    tabs.forEach(tab => this.move(tab, group.id));
+    return group;
+  }
+
+  /**
    * Moves groups dropped onto `target`: into a target group as its last children, into a target
    * tab's container just before the tab, or to the end of the root when there is no target.
    * Returns false, changing nothing, when any move would place a group inside itself.

@@ -338,6 +338,11 @@ suite('Tab Group extension', () => {
         groups: ['inline@1', '2_close@0'],
       },
       {
+        command: 'tabsTreeView.tab.addToNewGroup',
+        when: 'view == tabsTreeView && viewItem =~ /^(tab|grouped-tab)$/',
+        groups: ['1_manage@1'],
+      },
+      {
         command: 'tabsTreeView.group.rename',
         when: groupWhen,
         groups: ['1_manage@0'],
@@ -798,6 +803,7 @@ suite('Tab Group extension', () => {
     }>;
     for (const command of [
       'tabsTreeView.tab.removeFromGroup',
+      'tabsTreeView.tab.addToNewGroup',
       'tabsTreeView.group.rename',
       'tabsTreeView.group.sortTabsAscending',
       'tabsTreeView.group.sortTabsDescending',

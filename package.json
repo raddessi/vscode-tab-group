@@ -229,6 +229,10 @@
         "icon": "$(screen-full)"
       },
       {
+        "command": "tabsTreeView.tab.addToNewGroup",
+        "title": "Add to New Group..."
+      },
+      {
         "command": "tabsTreeView.group.rename",
         "title": "Rename Group",
         "icon": "$(edit)"
@@ -405,6 +409,11 @@
           "group": "1_manage@0"
         },
         {
+          "command": "tabsTreeView.tab.addToNewGroup",
+          "when": "view == tabsTreeView && viewItem =~ /^(tab|grouped-tab)$/",
+          "group": "1_manage@1"
+        },
+        {
           "command": "tabsTreeView.tab.close",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/",
           "group": "inline@1"
@@ -559,6 +568,10 @@
         },
         {
           "command": "tabsTreeView.tab.removeFromGroup",
+          "when": "false"
+        },
+        {
+          "command": "tabsTreeView.tab.addToNewGroup",
           "when": "false"
         },
         {

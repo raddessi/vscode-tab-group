@@ -736,6 +736,29 @@ describe('TreeState nesting', () => {
     expect(empty.collapsed).toBe(false);
   });
 
+  test('creates a new group where the first tab sits, inside its group', () => {
+    const { treeState, task, session, taskTab, otherSession, rootTab } = createTree();
+
+    const created = treeState.groupInNewGroup([taskTab, rootTab])!;
+
+    expect(task.children).toEqual([session, created, otherSession]);
+    expect(created.parentId).toBe(task.id);
+    expect(created.children).toEqual([taskTab, rootTab]);
+    expect(created.label).toBe('Group 1');
+    expect(created.colorId).not.toBe('');
+  });
+
+  test('creates a new group at the root for a root tab', () => {
+    const { treeState, project, rootTab } = createTree();
+
+    const created = treeState.groupInNewGroup([rootTab])!;
+
+    expect(treeState.getState()).toEqual([project, created]);
+    expect(created.parentId).toBeNull();
+    expect(created.children).toEqual([rootTab]);
+    expect(treeState.groupInNewGroup([])).toBeUndefined();
+  });
+
   test('removes a group with everything beneath it', () => {
     const { treeState, project, task, session, sessionTab, rootTab } = createTree();
 

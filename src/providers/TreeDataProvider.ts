@@ -281,20 +281,35 @@ export class TreeDataProvider
       if (isCreatingNewGroup && tabs[0].groupId !== null) {
         const group = this.treeState.getGroup(tabs[0].groupId);
         if (group) {
-          vscode.window
-            .showInputBox({
-              placeHolder: 'Name this Group',
-              value: group.label,
-              validateInput: input => this.validateGroupName(group, input),
-            })
-            .then(input => {
-              if (input !== undefined) {
-                this.renameGroup(group, input);
-              }
-            });
+          void this.promptGroupName(group);
         }
       }
     }
+  }
+
+  /** Asks for a new group's name, prefilled with its default. Cancelling keeps the default. */
+  private async promptGroupName(group: Group): Promise<void> {
+    const input = await vscode.window.showInputBox({
+      placeHolder: 'Name this Group',
+      value: group.label,
+      validateInput: input => this.validateGroupName(group, input),
+    });
+    if (input !== undefined) {
+      this.renameGroup(group, input);
+    }
+  }
+
+  /**
+   * Moves tabs into a new group created where the first of them sits, then asks for its name.
+   */
+  public async addToNewGroup(tabs: Tab[]): Promise<Group | undefined> {
+    const group = this.treeState.groupInNewGroup(tabs);
+    if (!group) {
+      return undefined;
+    }
+    this.triggerStateChange();
+    await this.promptGroupName(group);
+    return group;
   }
 
   public triggerRerender() {

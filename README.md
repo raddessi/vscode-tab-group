@@ -6,7 +6,7 @@ Organize editor tabs into persistent, named groups from the Tab Group activity-b
 
 ## Features
 
-- Drag one or more tabs onto a tab or group to create and populate a named group.
+- Drag one or more tabs onto a tab or group to create and populate a named group, or use **Add to New Group...** from a tab's context menu to put the selected tabs in a new group where that tab sits.
 - Nest groups inside groups to any depth by dragging a group onto a group at another level, or with **Move to Group...**, and reorder groups by dragging one onto a sibling.
 - Give each new group a random color from the twelve-color palette, using every color once before any repeats, and change it or clear it with **No color** at any time.
 - See each grouped file's group color on its editor tab, with the group path in the tooltip. Turn this off with the `tabGroup.colorEditorTabs` setting.
