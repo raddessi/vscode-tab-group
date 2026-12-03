@@ -786,3 +786,58 @@ describe('TreeState nesting', () => {
     expect(treeState.isAllCollapsed()).toBe(true);
   });
 });
+
+describe('TreeState group paths', () => {
+  test('reuses the existing groups along a path', () => {
+    const tab = createTab('tab');
+    const session = nest(createGroup('main'), tab);
+    const task = nest(createGroup('task'), session);
+    const project = nest(createGroup('project'), task);
+    const treeState = new TreeState();
+    treeState.setState([project]);
+
+    expect(treeState.ensureGroupPath([' project ', 'task', 'main'])).toBe(session);
+    expect(treeState.getState()).toEqual([project]);
+  });
+
+  test('creates each missing level at the end of its container', () => {
+    const rootTab = createTab('root');
+    const projectTab = createTab('project-tab');
+    const project = nest(createGroup('project'), projectTab);
+    const treeState = new TreeState();
+    treeState.setState([project, rootTab]);
+
+    const session = treeState.ensureGroupPath(['project', 'task', 'main'])!;
+    const task = treeState.getParent(session)!;
+
+    expect(session.label).toBe('main');
+    expect(task.label).toBe('task');
+    expect(task.parentId).toBe(project.id);
+    expect(project.children).toEqual([projectTab, task]);
+    expect(task.children).toEqual([session]);
+    expect(session.colorId).not.toBe('');
+  });
+
+  test('ignores blank labels and returns nothing for an empty path', () => {
+    const treeState = new TreeState();
+    treeState.setState([]);
+
+    expect(treeState.ensureGroupPath(['', '  '])).toBeUndefined();
+    expect(treeState.ensureGroupPath(['a', '', 'b'])?.label).toBe('b');
+    expect(treeState.getParent(treeState.ensureGroupPath(['a', 'b'])!)?.label).toBe('a');
+  });
+
+  test('moves tabs into a created path, leaving no empty group behind', () => {
+    const tab = createTab('tab');
+    const old = nest(createGroup('old'), tab);
+    const treeState = new TreeState();
+    treeState.setState([old]);
+
+    treeState.group(treeState.ensureGroupPath(['project', 'main'])!, [tab]);
+
+    const state = treeState.getState();
+    expect(state).toHaveLength(1);
+    expect((state[0] as Group).label).toBe('project');
+    expect(treeState.getParent(tab)?.label).toBe('main');
+  });
+});

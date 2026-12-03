@@ -220,6 +220,28 @@ export class TreeState {
     return true;
   }
 
+  /**
+   * Returns the group reached by following `labels` down from the root, matching each label
+   * against sibling group names and creating any level that is missing at the end of its
+   * container. Returns undefined when `labels` holds no non-blank label.
+   */
+  public ensureGroupPath(labels: readonly string[]): Group | undefined {
+    let group: Group | undefined;
+    for (const label of labels.map(candidate => candidate.trim()).filter(Boolean)) {
+      const containerId = group?.id ?? null;
+      group =
+        this.getSiblingGroups(containerId).find(sibling => sibling.label.trim() === label) ??
+        this.appendGroup(containerId, label);
+    }
+    return group;
+  }
+
+  private appendGroup(containerId: string | null, label: string): Group {
+    const group = this.createGroup(containerId, { label });
+    this.getContainer(containerId).push(group);
+    return group;
+  }
+
   public restoreGroup(
     tabs: Tab[],
     { colorId, label, collapsed }: Pick<Group, 'colorId' | 'label' | 'collapsed'>,

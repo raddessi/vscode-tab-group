@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { isAbsolute } from 'node:path';
 import { getNormalizedTabId, matchesTabId, reopenSavedTab, toSavedTab } from './TabTypeHandler';
 import { WorkspaceStateStore } from '../services/WorkspaceStateStore';
 import { SavedGroupsStore } from '../services/SavedGroupsStore';
@@ -46,6 +47,16 @@ import {
   selectTreeItem,
 } from '../utils/treePanel';
 import { findActiveItem, getSelectedTab } from '../utils/tabSelection';
+import { isUriArgument } from '../utils/fileArgument';
+import { parseOpenPayload } from '../utils/openLink';
+
+/** The URI for a file argument, or undefined for a relative path, which has no base to resolve against. */
+function toFileUri(file: string): vscode.Uri | undefined {
+  if (isUriArgument(file)) {
+    return vscode.Uri.parse(file);
+  }
+  return isAbsolute(file) ? vscode.Uri.file(file) : undefined;
+}
 
 type GroupColorQuickPickItem = vscode.QuickPickItem & {
   colorId: GroupColorId;
@@ -213,6 +224,20 @@ export class TabsView extends Disposable {
               ? getNativeTabs(selectedItem)
               : [];
         return nativeTabs.length > 0 ? vscode.window.tabGroups.close(nativeTabs, true) : undefined;
+      }),
+    );
+
+    this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.addToGroup',
+        (groupPath: string | readonly string[], files: ReadonlyArray<vscode.Uri | string>) =>
+          this.addToGroup(groupPath, files),
+      ),
+    );
+
+    this._register(
+      vscode.window.registerUriHandler({
+        handleUri: uri => this.handleUri(uri),
       }),
     );
 
@@ -580,6 +605,91 @@ export class TabsView extends Disposable {
         }
       }),
     );
+  }
+
+  /** Handles `vscode://raddessi.tab-group/open?payload=<payload>`, as read by `parseOpenPayload`. */
+  private async handleUri(uri: vscode.Uri): Promise<void> {
+    if (uri.path !== '/open') {
+      void vscode.window.showErrorMessage(`Tab Group cannot handle the link path "${uri.path}".`);
+      return;
+    }
+
+    const request = parseOpenPayload(new URLSearchParams(uri.query).get('payload') ?? '');
+    if (!request) {
+      void vscode.window.showErrorMessage(
+        'Tab Group could not read the files to open from the link.',
+      );
+      return;
+    }
+    await this.addToGroup(request.group, request.paths);
+  }
+
+  /**
+   * Opens each file and moves its tab into the group at `groupPath` (a slash-separated string or
+   * a list of labels), creating any missing level. A file already open in another group moves.
+   */
+  private async addToGroup(
+    groupPath: string | readonly string[],
+    files: ReadonlyArray<vscode.Uri | string>,
+  ): Promise<Group | undefined> {
+    const labels = (typeof groupPath === 'string' ? groupPath.split('/') : groupPath)
+      .map(label => label.trim())
+      .filter(Boolean);
+    if (labels.length === 0) {
+      void vscode.window.showErrorMessage('Tab Group needs a group to add files to.');
+      return undefined;
+    }
+
+    const tabs: Tab[] = [];
+    const failedFiles: string[] = [];
+    for (const file of files) {
+      const fileUri = typeof file === 'string' ? toFileUri(file) : file;
+      if (!fileUri) {
+        failedFiles.push(`${String(file)} (not an absolute path)`);
+        continue;
+      }
+      try {
+        await vscode.commands.executeCommand('vscode.open', fileUri, { preview: false });
+      } catch (error) {
+        console.error('Failed to open file for tab group', error);
+      }
+
+      const nativeTab = this.findNativeTabForResource(fileUri);
+      if (nativeTab) {
+        this.treeDataProvider.appendTabs([nativeTab]);
+      }
+      const tab = nativeTab && this.treeDataProvider.getTab(nativeTab);
+      if (tab) {
+        tabs.push(tab);
+      } else {
+        failedFiles.push(fileUri.scheme === 'file' ? fileUri.fsPath : fileUri.toString());
+      }
+    }
+
+    if (failedFiles.length > 0) {
+      void vscode.window.showWarningMessage(`Tab Group could not open: ${failedFiles.join(', ')}.`);
+    }
+    if (tabs.length === 0) {
+      return undefined;
+    }
+
+    const group = this.treeDataProvider.addTabsToGroupPath(labels, tabs);
+    setContext(ContextKeys.AllCollapsed, this.treeDataProvider.isAllCollapsed());
+    return group;
+  }
+
+  private findNativeTabForResource(resource: vscode.Uri): vscode.Tab | undefined {
+    const key = resource.toString();
+    const matches = this.getNativeTabs().filter(nativeTab => {
+      const input = nativeTab.input;
+      return (
+        (input instanceof vscode.TabInputText ||
+          input instanceof vscode.TabInputCustom ||
+          input instanceof vscode.TabInputNotebook) &&
+        input.uri.toString() === key
+      );
+    });
+    return matches.find(nativeTab => nativeTab.isActive) ?? matches[0];
   }
 
   private async sortTabs(direction: TabSortDirection, target?: TreeElement): Promise<void> {

@@ -359,6 +359,17 @@ export class TreeDataProvider
     return this.treeState.getState();
   }
 
+  /** Moves tabs into the group at `labels`, creating any missing level of the path. */
+  public addTabsToGroupPath(labels: readonly string[], tabs: Tab[]): Group | undefined {
+    const group = this.treeState.ensureGroupPath(labels);
+    if (!group) {
+      return undefined;
+    }
+    this.treeState.group(group, tabs);
+    this.triggerStateChange();
+    return group;
+  }
+
   public getDescendantTabs(group: Group): Tab[] {
     return this.treeState.getDescendantTabs(group);
   }

@@ -49,6 +49,19 @@ Hover a folder in the **Tabs** tree and use the save action on the row to snapsh
 
 Use **Save Group...** from a group context menu to create or update a snapshot without entering a name. The snapshot uses the live group's ID as its stable identity and its group label as the display name, showing **untitled** when the group has no name. Renaming a live group automatically updates the title of its saved snapshot. Saving the same live group again updates its existing snapshot. Expand the **Saved Groups** panel to see snapshots and their tab counts, then expand a snapshot to inspect its saved files. Duplicate file names show the shortest distinguishing parent path. Use the panel toolbar to sort snapshots by name, expand or collapse all snapshots, restore all snapshots, or delete all snapshots. Saved snapshot order is persisted, and when snapshots share a tab, **Restore All Saved Groups** gives that tab to the first snapshot shown in the panel. Use a snapshot's folder action to restore it or its trash action to remove it from saved workspace storage. **Restore Saved Group...** is also available from the Command Palette.
 
+## Opening Files Into A Group
+
+Scripts and other tools can open files straight into a group. Each level of the slash-separated group path is matched against existing group names and created when missing, and a file already open in another group moves to this one.
+
+From a shell, open a link whose `payload` is base64url-encoded JSON naming the group and the files:
+
+```bash
+payload=$(printf '%s' '{"group":["project","task","main"],"paths":["/abs/path/a.ts","/abs/path/b.ts"]}' | basenc --base64url -w0 | tr -d '=')
+code --open-url "vscode://raddessi.tab-group/open?payload=$payload"
+```
+
+`group` is a list of labels, top level first, and a label may contain `/`. It may also be one slash-separated string. Each path is absolute or a URI. The encoding keeps file names containing `&`, `+`, `%` or `=` intact through VS Code's URI decoding. From another extension, run the `tabsTreeView.addToGroup` command with the group path (a slash-separated string or an array of labels) and an array of URIs or absolute paths.
+
 ## Tab support
 
 ### Add to Chat
