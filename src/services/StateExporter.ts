@@ -7,7 +7,12 @@ import { Group, Tab } from '../models/types';
 import { getNativeTabs } from '../providers/TreeDataProvider';
 import { getGroupColorOption } from '../utils/color';
 import { IDisposable } from '../utils/disposable';
-import { buildStateExport, TabDescription } from '../utils/stateExport';
+import { TrailingThrottle } from '../utils/async';
+import { buildStateExport, DocumentTimes, TabDescription } from '../utils/stateExport';
+
+const EDIT_REFRESH_MS = 2000;
+
+const nowIso = (): string => new Date().toISOString();
 
 /** `$XDG_STATE_HOME/tab-group/windows`, or `~/.local/state/tab-group/windows` when unset. */
 export function getStateExportDirectory(): string {
@@ -24,6 +29,8 @@ export function getStateExportDirectory(): string {
 export class StateExporter implements IDisposable {
   private readonly filePath: string;
   private readonly firstSeenAt = new Map<string, string>();
+  private readonly documentTimes = new Map<string, DocumentTimes>();
+  private readonly editRefresh = new TrailingThrottle(() => this.refresh(), EDIT_REFRESH_MS);
   private writing = false;
   private pending = false;
   private disposed = false;
@@ -39,6 +46,21 @@ export class StateExporter implements IDisposable {
     } catch (error) {
       console.error('Could not prepare the tab state export directory', error);
     }
+  }
+
+  /**
+   * Notes a change to the document at `uri`. A keystroke fires this, so the export is rewritten at
+   * most once every `EDIT_REFRESH_MS`, and always after the last change.
+   */
+  public recordEdit(uri: string): void {
+    this.documentTimes.set(uri, { ...this.documentTimes.get(uri), lastEditedAt: nowIso() });
+    this.editRefresh.schedule();
+  }
+
+  /** Notes that the document at `uri` was saved, and rewrites the export now. */
+  public recordSave(uri: string): void {
+    this.documentTimes.set(uri, { ...this.documentTimes.get(uri), lastSavedAt: nowIso() });
+    this.refresh();
   }
 
   /** Writes the current state, merging calls made while a write is in flight into one more write. */
@@ -67,6 +89,7 @@ export class StateExporter implements IDisposable {
       describeTab,
       colorId => getGroupColorOption(colorId)?.label ?? colorId,
       this.firstSeenAt,
+      this.documentTimes,
       {
         pid: process.pid,
         updatedAt: new Date().toISOString(),
@@ -92,6 +115,7 @@ export class StateExporter implements IDisposable {
 
   public dispose(): void {
     this.disposed = true;
+    this.editRefresh.cancel();
     rmSync(this.filePath, { force: true });
   }
 }

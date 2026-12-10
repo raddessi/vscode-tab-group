@@ -518,6 +518,21 @@ export class TabsView extends Disposable {
     );
 
     this._register(
+      vscode.workspace.onDidChangeTextDocument(e => {
+        // A program writing the file on disk makes VS Code reload a clean document, which fires
+        // this event too. Only a document that stays dirty has been changed by the user.
+        if (e.contentChanges.length > 0 && e.document.isDirty) {
+          this.stateExporter.recordEdit(e.document.uri.toString());
+        }
+      }),
+    );
+    this._register(
+      vscode.workspace.onDidSaveTextDocument(document => {
+        this.stateExporter.recordSave(document.uri.toString());
+      }),
+    );
+
+    this._register(
       vscode.window.tabGroups.onDidChangeTabs(e => {
         const openedTabsChanged = this.treeDataProvider.appendTabs(e.opened);
         const closedTabsChanged = this.treeDataProvider.closeTabs(e.closed);

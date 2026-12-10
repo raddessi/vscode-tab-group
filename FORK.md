@@ -40,9 +40,9 @@ A group can contain other groups, so a session's files sit in `showrunner` > pro
 
 ## Open-tabs export
 
-- **What:** each window keeps `$XDG_STATE_HOME/tab-group/windows/<extension host pid>.json` (default `~/.local/state/...`) up to date with its workspace folders and the tree of groups and tabs. A tab has its label, path or URI, whether it is active in its split, whether it has unsaved changes, and `firstSeenAt`.
-- **Why:** other programs, such as Showrunner, need to know which files are open and who opened them.
-- **How:** the exporter rewrites the file on every change, through a temporary file and a rename so readers never see a partial file. `firstSeenAt` is in memory only, so it resets when the window reloads. The file is removed when the window closes, and files of exited processes are removed on start.
+- **What:** each window keeps `$XDG_STATE_HOME/tab-group/windows/<extension host pid>.json` (default `~/.local/state/...`) up to date with its workspace folders and the tree of groups and tabs. A tab has its label, path or URI, whether it is active in its split, whether it has unsaved changes, `firstSeenAt`, and, once seen, `lastEditedAt` and `lastSavedAt`.
+- **Why:** other programs, such as Showrunner, need to know which files are open, who opened them, and whether the user is editing them, so an agent does not overwrite a file the user has changed.
+- **How:** the exporter rewrites the file on every change, through a temporary file and a rename so readers never see a partial file. An edit is a text document change that leaves the document with unsaved changes. A program rewriting the file on disk reloads a clean document, so it does not count. Edits are tracked per document URI, and a save is a save made in VS Code. Edits rewrite the file at most once every two seconds, and saves rewrite it at once. `firstSeenAt`, `lastEditedAt` and `lastSavedAt` are in memory only, so they reset when the window reloads. The file is removed when the window closes, and files of exited processes are removed on start.
 
 ## Groups survive their files
 
