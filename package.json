@@ -229,6 +229,10 @@
         "icon": "$(screen-full)"
       },
       {
+        "command": "tabsTreeView.tab.reloadFromDisk",
+        "title": "Reload from Disk"
+      },
+      {
         "command": "tabsTreeView.tab.addToNewGroup",
         "title": "Add to New Group..."
       },
@@ -414,6 +418,11 @@
           "group": "1_manage@1"
         },
         {
+          "command": "tabsTreeView.tab.reloadFromDisk",
+          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/",
+          "group": "1_manage@2"
+        },
+        {
           "command": "tabsTreeView.tab.close",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/",
           "group": "inline@1"
@@ -572,6 +581,10 @@
         },
         {
           "command": "tabsTreeView.tab.addToNewGroup",
+          "when": "false"
+        },
+        {
+          "command": "tabsTreeView.tab.reloadFromDisk",
           "when": "false"
         },
         {

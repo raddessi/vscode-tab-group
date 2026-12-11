@@ -240,6 +240,36 @@ export class TabsView extends Disposable {
 
     this._register(
       vscode.commands.registerCommand(
+        'tabsTreeView.tab.reloadFromDisk',
+        async (target?: TreeElement, selection?: readonly TreeElement[]) => {
+          if (!target) {
+            return;
+          }
+
+          const targets = selection?.includes(target) ? selection : [target];
+          for (const nativeTab of targets.filter(isTab).flatMap(tab => getNativeTabs(tab))) {
+            if (!(nativeTab.input instanceof vscode.TabInputText)) {
+              continue;
+            }
+            const uri = nativeTab.input.uri.toString();
+            const document = vscode.workspace.textDocuments.find(
+              candidate => candidate.uri.toString() === uri,
+            );
+            if (!document?.isDirty) {
+              continue;
+            }
+            // `workbench.action.files.revert` takes no file argument and reverts the active editor.
+            await vscode.window.showTextDocument(document, {
+              viewColumn: nativeTab.group.viewColumn,
+            });
+            await vscode.commands.executeCommand('workbench.action.files.revert');
+          }
+        },
+      ),
+    );
+
+    this._register(
+      vscode.commands.registerCommand(
         'tabsTreeView.addToGroup',
         (
           groupPath: string | readonly GroupPathLevel[],

@@ -44,6 +44,12 @@ A group can contain other groups, so a session's files sit in `showrunner` > pro
 - **Why:** other programs, such as Showrunner, need to know which files are open, who opened them, and whether the user is editing them, so an agent does not overwrite a file the user has changed.
 - **How:** the exporter rewrites the file on every change, through a temporary file and a rename so readers never see a partial file. An edit is a text document change that leaves the document with unsaved changes. A program rewriting the file on disk reloads a clean document, so it does not count. Edits are tracked per document URI, and a save is a save made in VS Code. Edits rewrite the file at most once every two seconds, and saves rewrite it at once. `firstSeenAt`, `lastEditedAt` and `lastSavedAt` are in memory only, so they reset when the window reloads. The file is removed when the window closes, and files of exited processes are removed on start.
 
+## Reload from Disk
+
+- **What:** the context menu of a tab in the Tabs and Recent Tabs trees has **Reload from Disk**. It discards the unsaved changes of the tab's file and shows the file as it is on disk. On a file without unsaved changes it does nothing.
+- **Why:** an agent or another program rewrites a file the user has open with unsaved changes. VS Code keeps the editor's text and asks only when the user saves, so the user needs a one-click way to take the disk version.
+- **How:** the command shows the tab's document in its editor group, then runs VS Code's `workbench.action.files.revert`, which acts on the active editor. A tab selection reloads each selected tab.
+
 ## Groups survive their files
 
 - **What:** a group with no tab beneath it stays in the tree with its name, colour and position, collapsed. It is removed only explicitly, by Close Grouped Tabs (once every tab beneath has closed, so a cancelled save prompt keeps the group), Ungroup or Reset.

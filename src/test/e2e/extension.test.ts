@@ -343,6 +343,11 @@ suite('Tab Group extension', () => {
         groups: ['1_manage@1'],
       },
       {
+        command: 'tabsTreeView.tab.reloadFromDisk',
+        when: `${liveViews} && viewItem =~ /^(tab|grouped-tab)$/`,
+        groups: ['1_manage@2'],
+      },
+      {
         command: 'tabsTreeView.group.rename',
         when: groupWhen,
         groups: ['1_manage@0'],
@@ -804,6 +809,7 @@ suite('Tab Group extension', () => {
     for (const command of [
       'tabsTreeView.tab.removeFromGroup',
       'tabsTreeView.tab.addToNewGroup',
+      'tabsTreeView.tab.reloadFromDisk',
       'tabsTreeView.group.rename',
       'tabsTreeView.group.sortTabsAscending',
       'tabsTreeView.group.sortTabsDescending',

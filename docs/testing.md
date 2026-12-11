@@ -95,6 +95,7 @@ In a test repository with the separate review and required-check rulesets, verif
 ### Tab And Group Actions
 
 - In both List and Tree views, right-click a grouped tab and confirm **Remove from Group** and **Close** appear. An ungrouped tab should offer **Close**, but not **Remove from Group**. Repeat using the keyboard context menu. Hover a tab and confirm its row offers only **Add to Chat** and **Close**.
+- Type into a tab's file without saving, change the file on disk from a terminal, then choose **Reload from Disk** on the tab and confirm the editor shows the disk text and the unsaved mark is gone. Choose it on a tab without unsaved changes and confirm nothing happens.
 - Choose **Remove from Group** and confirm the tab returns to the root without closing its editor. Choose **Close** and confirm only that tab closes.
 - Hover a live group and confirm its row offers only **Change Group Color**, with Copilot Chat enabled too. Click the group's label and confirm it is selected without expanding or collapsing, then click its arrow and confirm it collapses.
 - Right-click a live group and confirm **Rename Group**, **Ungroup**, **Move to Group...**, both **Sort Group** directions, **Save Group...** and **Close Grouped Tabs** appear. Rename the group, then use **Ungroup** and confirm its tabs remain open at the root.
