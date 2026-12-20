@@ -2,8 +2,8 @@
   "name": "tab-group",
   "displayName": "Tab Group",
   "description": "Organize VS Code editor tabs into persistent, named groups.",
-  "publisher": "jiapeiyao",
-  "version": "3.6.0",
+  "publisher": "raddessi",
+  "version": "3.6.1",
   "license": "MIT",
   "homepage": "https://github.com/billgoo/vscode-tab-group#readme",
   "galleryBanner": {
@@ -42,10 +42,143 @@
     "vscode": "^1.134.0"
   },
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onUri"
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "colors": [
+      {
+        "id": "tabGroup.blue",
+        "description": "Blue tab group color.",
+        "defaults": {
+          "dark": "#58A6FF",
+          "light": "#0969DA",
+          "highContrast": "#58A6FF",
+          "highContrastLight": "#0969DA"
+        }
+      },
+      {
+        "id": "tabGroup.green",
+        "description": "Green tab group color.",
+        "defaults": {
+          "dark": "#3FB950",
+          "light": "#1A7F37",
+          "highContrast": "#3FB950",
+          "highContrastLight": "#1A7F37"
+        }
+      },
+      {
+        "id": "tabGroup.yellow",
+        "description": "Yellow tab group color.",
+        "defaults": {
+          "dark": "#E3B341",
+          "light": "#9A6700",
+          "highContrast": "#E3B341",
+          "highContrastLight": "#9A6700"
+        }
+      },
+      {
+        "id": "tabGroup.red",
+        "description": "Red tab group color.",
+        "defaults": {
+          "dark": "#F85149",
+          "light": "#CF222E",
+          "highContrast": "#F85149",
+          "highContrastLight": "#CF222E"
+        }
+      },
+      {
+        "id": "tabGroup.purple",
+        "description": "Purple tab group color.",
+        "defaults": {
+          "dark": "#BC8CFF",
+          "light": "#8250DF",
+          "highContrast": "#BC8CFF",
+          "highContrastLight": "#8250DF"
+        }
+      },
+      {
+        "id": "tabGroup.orange",
+        "description": "Orange tab group color.",
+        "defaults": {
+          "dark": "#F0883E",
+          "light": "#BC4C00",
+          "highContrast": "#F0883E",
+          "highContrastLight": "#BC4C00"
+        }
+      },
+      {
+        "id": "tabGroup.teal",
+        "description": "Teal tab group color.",
+        "defaults": {
+          "dark": "#2DD4BF",
+          "light": "#0F766E",
+          "highContrast": "#2DD4BF",
+          "highContrastLight": "#0F766E"
+        }
+      },
+      {
+        "id": "tabGroup.pink",
+        "description": "Pink tab group color.",
+        "defaults": {
+          "dark": "#F472B6",
+          "light": "#BE185D",
+          "highContrast": "#F472B6",
+          "highContrastLight": "#BE185D"
+        }
+      },
+      {
+        "id": "tabGroup.brown",
+        "description": "Brown tab group color.",
+        "defaults": {
+          "dark": "#A06A42",
+          "light": "#7A4A20",
+          "highContrast": "#A06A42",
+          "highContrastLight": "#7A4A20"
+        }
+      },
+      {
+        "id": "tabGroup.lime",
+        "description": "Lime tab group color.",
+        "defaults": {
+          "dark": "#A3E635",
+          "light": "#4D7C0F",
+          "highContrast": "#A3E635",
+          "highContrastLight": "#4D7C0F"
+        }
+      },
+      {
+        "id": "tabGroup.indigo",
+        "description": "Indigo tab group color.",
+        "defaults": {
+          "dark": "#818CF8",
+          "light": "#4338CA",
+          "highContrast": "#818CF8",
+          "highContrastLight": "#4338CA"
+        }
+      },
+      {
+        "id": "tabGroup.gray",
+        "description": "Gray tab group color.",
+        "defaults": {
+          "dark": "#9CA3AF",
+          "light": "#4B5563",
+          "highContrast": "#9CA3AF",
+          "highContrastLight": "#4B5563"
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Tab Group",
+      "properties": {
+        "tabGroup.colorEditorTabs": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show each grouped file in its group's color, with the group path in its tooltip, on editor tabs and wherever else VS Code shows the file. Applies to text, custom editor and notebook tabs. Editor tab colors also require `#workbench.editor.decorations.colors#`."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -96,6 +229,14 @@
         "icon": "$(screen-full)"
       },
       {
+        "command": "tabsTreeView.tab.reloadFromDisk",
+        "title": "Reload from Disk"
+      },
+      {
+        "command": "tabsTreeView.tab.addToNewGroup",
+        "title": "Add to New Group..."
+      },
+      {
         "command": "tabsTreeView.group.rename",
         "title": "Rename Group",
         "icon": "$(edit)"
@@ -104,6 +245,15 @@
         "command": "tabsTreeView.group.changeColor",
         "title": "Change Group Color",
         "icon": "$(symbol-color)"
+      },
+      {
+        "command": "tabsTreeView.group.moveTo",
+        "title": "Move to Group...",
+        "icon": "$(move)"
+      },
+      {
+        "command": "tabsTreeView.group.select",
+        "title": "Select Group"
       },
       {
         "command": "tabsTreeView.sortTabsAscending",
@@ -244,7 +394,7 @@
         },
         {
           "command": "tabsTreeView.addToChat",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab|group-sort-ascending|group-sort-descending)$/ && chatIsEnabled",
+          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/ && chatIsEnabled",
           "group": "inline@-1"
         },
         {
@@ -260,12 +410,17 @@
         {
           "command": "tabsTreeView.tab.removeFromGroup",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem == 'grouped-tab'",
-          "group": "inline@0"
+          "group": "1_manage@0"
         },
         {
-          "command": "tabsTreeView.tab.removeFromGroup",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem == 'grouped-tab'",
-          "group": "1_manage@0"
+          "command": "tabsTreeView.tab.addToNewGroup",
+          "when": "view == tabsTreeView && viewItem =~ /^(tab|grouped-tab)$/",
+          "group": "1_manage@1"
+        },
+        {
+          "command": "tabsTreeView.tab.reloadFromDisk",
+          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^(tab|grouped-tab)$/",
+          "group": "1_manage@2"
         },
         {
           "command": "tabsTreeView.tab.close",
@@ -280,11 +435,6 @@
         {
           "command": "tabsTreeView.group.rename",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
-          "group": "inline@0"
-        },
-        {
-          "command": "tabsTreeView.group.rename",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
           "group": "1_manage@0"
         },
         {
@@ -294,18 +444,18 @@
         },
         {
           "command": "tabsTreeView.group.sortTabsAscending",
-          "when": "view == tabsTreeView && viewItem == 'group-sort-ascending'",
-          "group": "inline@2"
+          "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
+          "group": "3_sort@0"
         },
         {
           "command": "tabsTreeView.group.sortTabsDescending",
-          "when": "view == tabsTreeView && viewItem == 'group-sort-descending'",
-          "group": "inline@2"
+          "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
+          "group": "3_sort@1"
         },
         {
           "command": "tabsTreeView.group.save",
           "when": "view =~ /^tabsTreeView/ && viewItem =~ /^group-sort-/",
-          "group": "inline@3"
+          "group": "4_save@0"
         },
         {
           "command": "tabsTreeView.folder.save",
@@ -315,17 +465,12 @@
         {
           "command": "tabsTreeView.group.ungroup",
           "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
-          "group": "inline@4"
-        },
-        {
-          "command": "tabsTreeView.group.ungroup",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
           "group": "1_manage@1"
         },
         {
-          "command": "tabsTreeView.group.close",
-          "when": "view =~ /^(tabsTreeView|recentTabsTreeView)$/ && viewItem =~ /^group-sort-/",
-          "group": "inline@5"
+          "command": "tabsTreeView.group.moveTo",
+          "when": "view == tabsTreeView && viewItem =~ /^group-sort-/",
+          "group": "1_manage@2"
         },
         {
           "command": "tabsTreeView.group.close",
@@ -435,7 +580,23 @@
           "when": "false"
         },
         {
+          "command": "tabsTreeView.tab.addToNewGroup",
+          "when": "false"
+        },
+        {
+          "command": "tabsTreeView.tab.reloadFromDisk",
+          "when": "false"
+        },
+        {
           "command": "tabsTreeView.group.rename",
+          "when": "false"
+        },
+        {
+          "command": "tabsTreeView.group.moveTo",
+          "when": "tabGroup.selectedGroup"
+        },
+        {
+          "command": "tabsTreeView.group.select",
           "when": "false"
         },
         {

@@ -40,6 +40,7 @@ describe('tab selection utilities', () => {
     [
       {
         type: TreeItemType.Group,
+        parentId: null,
         id: 'group',
         colorId: 'charts.blue',
         label: 'Group',

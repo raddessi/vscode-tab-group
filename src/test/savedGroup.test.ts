@@ -12,6 +12,7 @@ import {
 function createGroup(overrides: Partial<Group> = {}): Group {
   return {
     type: TreeItemType.Group,
+    parentId: null,
     id: 'live-group',
     label: 'Work files',
     colorId: 'charts.green',

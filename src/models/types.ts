@@ -8,11 +8,27 @@ export const enum TreeItemType {
 export type Group = {
   readonly type: TreeItemType.Group;
   readonly id: string;
+  /** The containing group's id, or `null` for a group at the root. */
+  parentId: string | null;
   colorId: string;
   label: string;
-  children: Tab[];
+  /** Tabs and nested groups, in display order. */
+  children: Array<Tab | Group>;
   collapsed: boolean;
 };
+
+/** The `color` of a group path level that creates its group without a color. */
+export const noGroupColor = 'none';
+
+/**
+ * One level of a group path: a label, or a label with the color its group gets when this level
+ * creates it. `color` is a group color id or {@link noGroupColor}.
+ */
+export type GroupPathLevel = string | { readonly label: string; readonly color?: string };
+
+export function getGroupPathLabel(level: GroupPathLevel): string {
+  return (typeof level === 'string' ? level : level.label).trim();
+}
 
 export type Tab = {
   readonly type: TreeItemType.Tab;

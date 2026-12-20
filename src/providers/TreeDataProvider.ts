@@ -5,6 +5,7 @@ import { Disposable } from '../utils/disposable';
 import {
   Folder,
   Group,
+  GroupPathLevel,
   isGroup,
   isFolder,
   isSlot,
@@ -17,7 +18,7 @@ import {
 } from '../models/types';
 import { TreeState } from '../services/TreeState';
 import { getHandler, getNormalizedTabId, matchesTabId } from './TabTypeHandler';
-import { GroupColorId, getGroupColorOption } from '../utils/color';
+import { GroupColorId, getGroupColorOption, getGroupIconPaths } from '../utils/color';
 import { getFilePathDescription } from '../utils/fileTree';
 import {
   compareSortStrings,
@@ -34,12 +35,14 @@ export function getNativeTabs(tab: Tab): vscode.Tab[] {
 
 export const TabDropMimeType = 'application/vnd.code.tree.tabstreeview';
 export const RecentTabsTreeMimeType = 'application/vnd.code.tree.recenttabstreeview';
+/** The command a click on a group row runs. It does nothing. */
+export const groupSelectCommandId = 'tabsTreeView.group.select';
 
 export class TreeDataProvider
   extends Disposable
   implements vscode.TreeDataProvider<TreeElement>, vscode.TreeDragAndDropController<TreeElement>
 {
-  constructor() {
+  constructor(private readonly extensionUri: vscode.Uri) {
     super();
   }
   private _onDidChangeTreeData = this._register(new vscode.EventEmitter<void>());
@@ -76,16 +79,18 @@ export class TreeDataProvider
       return null;
     }
 
+    const containerId = element && isGroup(element) ? element.id : null;
     if (this.viewMode === 'tree') {
-      return element && isGroup(element)
-        ? createFileTree(element.children, tab => this.getTabPath(tab), element.id)
-        : this.createRootTree(children);
+      return this.createContainerTree(children, containerId);
     }
 
     if (this.sortMode && children.length > 0) {
-      const groupId = isGroup(children[0]) ? null : children[0].groupId;
       const slottedChildren: Array<TreeElement> = children.slice(0);
-      slottedChildren.push({ type: TreeItemType.Slot, index: children.length, groupId });
+      slottedChildren.push({
+        type: TreeItemType.Slot,
+        index: children.length,
+        groupId: containerId,
+      });
       return slottedChildren;
     }
 
@@ -138,32 +143,31 @@ export class TreeDataProvider
       return this.treeItemMap[element.id];
     }
 
-    const groupColor = getGroupColorOption(element.colorId);
     if (!this.treeItemMap[element.id]) {
-      const treeItem = new vscode.TreeItem(
-        element.label,
-        element.collapsed
-          ? vscode.TreeItemCollapsibleState.Collapsed
-          : vscode.TreeItemCollapsibleState.Expanded,
-      );
-      treeItem.id = element.id;
-      treeItem.contextValue = this.getGroupContextValue(element);
-      treeItem.iconPath = new vscode.ThemeIcon(
-        'layout-sidebar-left',
-        groupColor ? new vscode.ThemeColor(groupColor.themeColorId) : undefined,
-      );
+      const treeItem = new vscode.TreeItem(element.label);
+      // VS Code toggles a tree row on any click unless the row has a command, so this no-op
+      // command leaves expanding and collapsing a group to its twistie.
+      treeItem.command = { command: groupSelectCommandId, title: '' };
       this.treeItemMap[element.id] = treeItem;
-    } else {
-      const treeItem = this.treeItemMap[element.id];
-      treeItem.label = element.label;
-      treeItem.contextValue = this.getGroupContextValue(element);
-      treeItem.iconPath = new vscode.ThemeIcon(
-        'layout-sidebar-left',
-        groupColor ? new vscode.ThemeColor(groupColor.themeColorId) : undefined,
-      );
     }
 
-    return this.treeItemMap[element.id];
+    const treeItem = this.treeItemMap[element.id];
+    treeItem.label = element.label;
+    treeItem.contextValue = this.getGroupContextValue(element);
+    treeItem.iconPath = this.getGroupIcon(element);
+    // VS Code reads a row's collapsible state only when it first creates the row, so an empty
+    // group gets its own row id: the row is recreated, collapsed, when the group loses its last
+    // tab, and again, as stored, when it gains one.
+    const isEmpty = this.treeState.isEmptyGroup(element);
+    treeItem.id = isEmpty ? `${element.id}:empty` : element.id;
+    treeItem.collapsibleState =
+      element.children.length === 0
+        ? vscode.TreeItemCollapsibleState.None
+        : element.collapsed
+          ? vscode.TreeItemCollapsibleState.Collapsed
+          : vscode.TreeItemCollapsibleState.Expanded;
+
+    return treeItem;
   }
 
   getParent(element: TreeElement): TreeElement | undefined {
@@ -232,6 +236,20 @@ export class TreeDataProvider
         return; // should not have slot in group mode
       }
 
+      // A drop gives no position, so a group dropped onto a sibling reorders and onto any other
+      // group nests.
+      const draggedGroups = draggeds.filter(isGroup);
+      if (draggedGroups.length > 0) {
+        const moved =
+          target &&
+          isGroup(target) &&
+          draggedGroups.every(group => group.parentId === target.parentId)
+            ? this.treeState.placeGroupsBefore(target, draggedGroups)
+            : this.treeState.nestGroups(target, draggedGroups);
+        if (!moved) {
+          return;
+        }
+      }
       this.doHandleGrouping(target, draggeds.filter<Tab>(isTab));
     }
 
@@ -251,6 +269,9 @@ export class TreeDataProvider
   }
 
   private doHandleGrouping(target: Tab | Group | undefined, tabs: Tab[]) {
+    if (tabs.length === 0) {
+      return;
+    }
     if (target === undefined) {
       this.treeState.removeTabsFromGroup(tabs, true);
     } else {
@@ -260,20 +281,35 @@ export class TreeDataProvider
       if (isCreatingNewGroup && tabs[0].groupId !== null) {
         const group = this.treeState.getGroup(tabs[0].groupId);
         if (group) {
-          vscode.window
-            .showInputBox({
-              placeHolder: 'Name this Group',
-              value: group.label,
-              validateInput: input => this.validateGroupName(group, input),
-            })
-            .then(input => {
-              if (input !== undefined) {
-                this.renameGroup(group, input);
-              }
-            });
+          void this.promptGroupName(group);
         }
       }
     }
+  }
+
+  /** Asks for a new group's name, prefilled with its default. Cancelling keeps the default. */
+  private async promptGroupName(group: Group): Promise<void> {
+    const input = await vscode.window.showInputBox({
+      placeHolder: 'Name this Group',
+      value: group.label,
+      validateInput: input => this.validateGroupName(group, input),
+    });
+    if (input !== undefined) {
+      this.renameGroup(group, input);
+    }
+  }
+
+  /**
+   * Moves tabs into a new group created where the first of them sits, then asks for its name.
+   */
+  public async addToNewGroup(tabs: Tab[]): Promise<Group | undefined> {
+    const group = this.treeState.groupInNewGroup(tabs);
+    if (!group) {
+      return undefined;
+    }
+    this.triggerStateChange();
+    await this.promptGroupName(group);
+    return group;
   }
 
   public triggerRerender() {
@@ -350,6 +386,33 @@ export class TreeDataProvider
     return this.treeState.getState();
   }
 
+  /** Moves tabs into the group at `levels`, creating any missing level of the path. */
+  public addTabsToGroupPath(levels: readonly GroupPathLevel[], tabs: Tab[]): Group | undefined {
+    const group = this.treeState.ensureGroupPath(levels);
+    if (!group) {
+      return undefined;
+    }
+    this.treeState.group(group, tabs);
+    this.triggerStateChange();
+    return group;
+  }
+
+  /** See {@link TreeState.getMoveTargets}. */
+  public getMoveTargets(groups: Group[]): Array<{ group: Group; path: string[] }> {
+    return this.treeState.getMoveTargets(groups);
+  }
+
+  /** Moves groups into `target` as its last children, or to the end of the root. */
+  public moveGroups(target: Group | undefined, groups: Group[]): void {
+    if (this.treeState.nestGroups(target, groups)) {
+      this.triggerStateChange();
+    }
+  }
+
+  public getDescendantTabs(group: Group): Tab[] {
+    return this.treeState.getDescendantTabs(group);
+  }
+
   public removeFromGroup(tab: Tab) {
     this.treeState.removeTabsFromGroup([tab]);
     this.triggerStateChange();
@@ -367,7 +430,8 @@ export class TreeDataProvider
     return true;
   }
 
-  public setGroupColor(group: Group, colorId: GroupColorId): void {
+  /** Sets a group's color, or clears it when `colorId` is empty. */
+  public setGroupColor(group: Group, colorId: GroupColorId | ''): void {
     this.treeState.setGroupColor(group.id, colorId);
     this.triggerStateChange();
   }
@@ -375,6 +439,16 @@ export class TreeDataProvider
   public ungroup(group: Group): void {
     this.treeState.ungroup(group);
     this.triggerStateChange();
+  }
+
+  /** Removes the group with everything beneath it. */
+  public removeGroup(group: Group): void {
+    this.treeState.removeGroup(group);
+    this.triggerStateChange();
+  }
+
+  public isEmptyGroup(group: Group): boolean {
+    return this.treeState.isEmptyGroup(group);
   }
 
   public restoreGroup(
@@ -393,7 +467,7 @@ export class TreeDataProvider
   public sortTabs(direction: TabSortDirection, group?: Group): boolean {
     const directionChanged = this.setNextGroupSortDirection(direction, group);
     const tabs = group
-      ? this.treeState.getGroup(group.id)?.children
+      ? this.treeState.getGroup(group.id)?.children.filter(isTab)
       : this.getLeafNodes(this.treeState.getState());
     if (!tabs) {
       if (directionChanged) {
@@ -414,15 +488,15 @@ export class TreeDataProvider
             compareTabSortKeys(sortKeys.get(leftTab.id)!, sortKeys.get(rightTab.id)!, direction),
           )
       : false;
-    const groupsChanged =
-      !group &&
-      this.treeState.sortGroups((leftGroup, rightGroup) =>
+    const groupsChanged = this.treeState.sortGroups(
+      (leftGroup, rightGroup) =>
         compareSortStrings(
           this.getGroupSortLabel(leftGroup),
           this.getGroupSortLabel(rightGroup),
           direction,
         ),
-      );
+      group?.id,
+    );
     if (changed || groupsChanged) {
       this.triggerStateChange();
     } else if (directionChanged) {
@@ -519,8 +593,16 @@ export class TreeDataProvider
     }
   }
 
-  private createRootTree(children: Array<Tab | Group>): Array<TreeElement> {
-    const fileTree = createFileTree(children.filter(isTab), tab => this.getTabPath(tab), null);
+  /** A container's groups in place, with its tabs arranged into folders by path. */
+  private createContainerTree(
+    children: Array<Tab | Group>,
+    containerId: string | null,
+  ): Array<TreeElement> {
+    const fileTree = createFileTree(
+      children.filter(isTab),
+      tab => this.getTabPath(tab),
+      containerId,
+    );
     const treeItems = [...children.filter(isGroup), ...fileTree].map(item => ({
       item,
       index: children.indexOf(isGroup(item) ? item : this.getFirstTab(item)),
@@ -553,7 +635,9 @@ export class TreeDataProvider
     }
 
     const group = this.treeState.getGroup(groupId);
-    return group ? createFileTree(group.children, tab => this.getTabPath(tab), group.id) : [];
+    return group
+      ? createFileTree(group.children.filter(isTab), tab => this.getTabPath(tab), group.id)
+      : [];
   }
 
   private findFileTreeFolder(items: readonly FileTreeItem[], folderId: string): Folder | undefined {
@@ -624,6 +708,22 @@ export class TreeDataProvider
 
   private getGroupSortLabel(group: Group): string {
     return group.label.trim() || getGroupColorOption(group.colorId)?.label || '';
+  }
+
+  /**
+   * A colored group's icon is an image in its color, which stays colored when the row is selected.
+   * An uncolored group uses the plain theme icon.
+   */
+  private getGroupIcon(group: Group): vscode.TreeItem['iconPath'] {
+    const color = getGroupColorOption(group.colorId);
+    if (!color) {
+      return new vscode.ThemeIcon('layout-sidebar-left');
+    }
+    const { light, dark } = getGroupIconPaths(color);
+    return {
+      light: vscode.Uri.joinPath(this.extensionUri, light),
+      dark: vscode.Uri.joinPath(this.extensionUri, dark),
+    };
   }
 
   private getGroupContextValue(group: Group): string {

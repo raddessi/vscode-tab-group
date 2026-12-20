@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { isAbsolute } from 'node:path';
 import { getNormalizedTabId, matchesTabId, reopenSavedTab, toSavedTab } from './TabTypeHandler';
 import { WorkspaceStateStore } from '../services/WorkspaceStateStore';
 import { SavedGroupsStore } from '../services/SavedGroupsStore';
@@ -7,7 +8,9 @@ import { ExclusiveHandle, ExclusiveHandlePriority } from '../utils/event';
 import { asPromise } from '../utils/async';
 import {
   Folder,
+  getGroupPathLabel,
   Group,
+  GroupPathLevel,
   isFolder,
   isGroup,
   isTab,
@@ -17,12 +20,19 @@ import {
   ViewMode,
 } from '../models/types';
 import { SavedGroup, SavedTab } from '../models/SavedGroup';
-import { getNativeTabs, TreeDataProvider } from './TreeDataProvider';
+import { getNativeTabs, groupSelectCommandId, TreeDataProvider } from './TreeDataProvider';
+import { GroupColorDecorationProvider } from './GroupColorDecorationProvider';
+import { StateExporter } from '../services/StateExporter';
 import { RecentTabsTreeDataProvider } from './RecentTabsTreeDataProvider';
 import { SavedGroupsTreeDataProvider, SavedGroupsTreeItem } from './SavedGroupsTreeDataProvider';
 import { Disposable } from '../utils/disposable';
 import { ContextKeys, setContext } from '../utils/context';
-import { GroupColorId, groupColorOptions } from '../utils/color';
+import {
+  getColorSwatchPaths,
+  GroupColorId,
+  GroupColorOption,
+  groupColorOptions,
+} from '../utils/color';
 import { getSavedTabId, getSavedTabLabel, getSavedTabUri } from '../utils/savedTab';
 import {
   findSavedGroupForSource,
@@ -40,9 +50,20 @@ import {
   selectTreeItem,
 } from '../utils/treePanel';
 import { findActiveItem, getSelectedTab } from '../utils/tabSelection';
+import { isUriArgument } from '../utils/fileArgument';
+import { parseOpenPayload } from '../utils/openLink';
+
+/** The URI for a file argument, or undefined for a relative path, which has no base to resolve against. */
+function toFileUri(file: string): vscode.Uri | undefined {
+  if (isUriArgument(file)) {
+    return vscode.Uri.parse(file);
+  }
+  return isAbsolute(file) ? vscode.Uri.file(file) : undefined;
+}
 
 type GroupColorQuickPickItem = vscode.QuickPickItem & {
-  colorId: GroupColorId;
+  /** Empty for "No color". */
+  colorId: GroupColorId | '';
 };
 
 type SavedGroupQuickPickItem = vscode.QuickPickItem & {
@@ -58,12 +79,20 @@ type SavedGroupRestoreResult = {
 type SelectedTabView = 'tabs' | 'recent';
 
 export class TabsView extends Disposable {
-  private treeDataProvider: TreeDataProvider = this._register(new TreeDataProvider());
+  private treeDataProvider: TreeDataProvider = this._register(
+    new TreeDataProvider(this.extensionUri),
+  );
   private recentTabs = new RecentTabs();
   private recentTabsTreeDataProvider = this._register(
     new RecentTabsTreeDataProvider(this.treeDataProvider, this.recentTabs),
   );
   private readonly savedGroupsTreeDataProvider: SavedGroupsTreeDataProvider;
+  private readonly groupColorDecorationProvider = this._register(
+    new GroupColorDecorationProvider(() => this.treeDataProvider.getState()),
+  );
+  private readonly stateExporter = this._register(
+    new StateExporter(() => this.treeDataProvider.getState()),
+  );
   private exclusiveHandle = new ExclusiveHandle();
   private selectedGroup: Group | undefined;
   private selectedTabView: SelectedTabView = 'tabs';
@@ -72,6 +101,7 @@ export class TabsView extends Disposable {
   constructor(
     private readonly workspaceStateStore: WorkspaceStateStore,
     private readonly savedGroupsStore: SavedGroupsStore,
+    private readonly extensionUri: vscode.Uri,
   ) {
     super();
 
@@ -119,10 +149,16 @@ export class TabsView extends Disposable {
       }),
     );
 
+    this._register(vscode.window.registerFileDecorationProvider(this.groupColorDecorationProvider));
+    this.groupColorDecorationProvider.refresh();
+    this.stateExporter.refresh();
+
     this._register(
       this.treeDataProvider.onDidChangeState(() => {
         this.saveState(this.treeDataProvider.getState());
         this.recentTabsTreeDataProvider.refresh();
+        this.groupColorDecorationProvider.refresh();
+        this.stateExporter.refresh();
       }),
     );
 
@@ -146,7 +182,11 @@ export class TabsView extends Disposable {
               return [item.savedTab];
             }
 
-            const liveTabs = isGroup(item) ? item.children : isTab(item) ? [item] : [];
+            const liveTabs = isGroup(item)
+              ? this.treeDataProvider.getDescendantTabs(item)
+              : isTab(item)
+                ? [item]
+                : [];
             return liveTabs.flatMap(tab =>
               getNativeTabs(tab).flatMap(nativeTab => {
                 const savedTab = toSavedTab(nativeTab);
@@ -188,7 +228,9 @@ export class TabsView extends Disposable {
           target ?? (selectedView.selection.length === 1 ? selectedView.selection[0] : undefined);
         const nativeTabs =
           selectedItem && isGroup(selectedItem)
-            ? selectedItem.children.flatMap(tab => getNativeTabs(tab))
+            ? this.treeDataProvider
+                .getDescendantTabs(selectedItem)
+                .flatMap(tab => getNativeTabs(tab))
             : selectedItem && isTab(selectedItem)
               ? getNativeTabs(selectedItem)
               : [];
@@ -197,10 +239,75 @@ export class TabsView extends Disposable {
     );
 
     this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.tab.reloadFromDisk',
+        async (target?: TreeElement, selection?: readonly TreeElement[]) => {
+          if (!target) {
+            return;
+          }
+
+          const targets = selection?.includes(target) ? selection : [target];
+          for (const nativeTab of targets.filter(isTab).flatMap(tab => getNativeTabs(tab))) {
+            if (!(nativeTab.input instanceof vscode.TabInputText)) {
+              continue;
+            }
+            const uri = nativeTab.input.uri.toString();
+            const document = vscode.workspace.textDocuments.find(
+              candidate => candidate.uri.toString() === uri,
+            );
+            if (!document?.isDirty) {
+              continue;
+            }
+            // `workbench.action.files.revert` takes no file argument and reverts the active editor.
+            await vscode.window.showTextDocument(document, {
+              viewColumn: nativeTab.group.viewColumn,
+            });
+            await vscode.commands.executeCommand('workbench.action.files.revert');
+          }
+        },
+      ),
+    );
+
+    this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.addToGroup',
+        (
+          groupPath: string | readonly GroupPathLevel[],
+          files: ReadonlyArray<vscode.Uri | string>,
+        ) => this.addToGroup(groupPath, files),
+      ),
+    );
+
+    this._register(
+      vscode.window.registerUriHandler({
+        handleUri: uri => this.handleUri(uri),
+      }),
+    );
+
+    this._register(
       vscode.commands.registerCommand('tabsTreeView.tab.removeFromGroup', (tab: Tab) =>
         this.treeDataProvider.removeFromGroup(tab),
       ),
     );
+
+    this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.tab.addToNewGroup',
+        async (tab?: Tab, selection?: readonly TreeElement[]) => {
+          if (!tab) {
+            return;
+          }
+          // The clicked tab comes first, so the new group takes its place.
+          const others = (selection?.includes(tab) ? selection : [])
+            .filter(isTab)
+            .filter(selected => selected !== tab);
+          await this.treeDataProvider.addToNewGroup([tab, ...others]);
+          setContext(ContextKeys.AllCollapsed, this.treeDataProvider.isAllCollapsed());
+        },
+      ),
+    );
+
+    this._register(vscode.commands.registerCommand(groupSelectCommandId, () => undefined));
 
     this._register(
       vscode.commands.registerCommand('tabsTreeView.group.rename', async (group: Group) => {
@@ -225,10 +332,20 @@ export class TabsView extends Disposable {
         }
 
         const selectedColor = await vscode.window.showQuickPick<GroupColorQuickPickItem>(
-          groupColorOptions.map(color => ({
-            label: `${color.swatch} ${color.label}`,
-            description: color.id === targetGroup.colorId ? 'Current color' : undefined,
-            colorId: color.id,
+          [
+            ...groupColorOptions.map(color => ({
+              label: color.label,
+              iconPath: this.getColorSwatch(color),
+              colorId: color.id,
+            })),
+            {
+              label: 'No color',
+              iconPath: new vscode.ThemeIcon('circle-outline'),
+              colorId: '' as const,
+            },
+          ].map(item => ({
+            ...item,
+            description: item.colorId === targetGroup.colorId ? 'Current color' : undefined,
           })),
           { placeHolder: `Choose a color for ${targetGroup.label || 'this group'}` },
         );
@@ -237,6 +354,33 @@ export class TabsView extends Disposable {
           this.treeDataProvider.setGroupColor(targetGroup, selectedColor.colorId);
         }
       }),
+    );
+
+    this._register(
+      vscode.commands.registerCommand(
+        'tabsTreeView.group.moveTo',
+        async (group?: Group, selection?: readonly TreeElement[]) => {
+          const target = group ?? this.selectedGroup;
+          if (!target) {
+            return;
+          }
+          const groups = (selection?.includes(target) ? selection : [target]).filter(isGroup);
+
+          const topLevel = { label: 'Top level', group: undefined };
+          const picked = await vscode.window.showQuickPick(
+            [
+              topLevel,
+              ...this.treeDataProvider
+                .getMoveTargets(groups)
+                .map(({ group, path }) => ({ label: path.join(' › '), group })),
+            ],
+            { placeHolder: `Move ${groups.length === 1 ? target.label : 'groups'} to` },
+          );
+          if (picked) {
+            this.treeDataProvider.moveGroups(picked.group, groups);
+          }
+        },
+      ),
     );
 
     this._register(
@@ -339,9 +483,14 @@ export class TabsView extends Disposable {
     );
 
     this._register(
-      vscode.commands.registerCommand('tabsTreeView.group.close', (group: Group) =>
-        vscode.window.tabGroups.close(group.children.map((tab: Tab) => getNativeTabs(tab)).flat()),
-      ),
+      vscode.commands.registerCommand('tabsTreeView.group.close', async (group: Group) => {
+        const tabs = this.treeDataProvider.getDescendantTabs(group);
+        await vscode.window.tabGroups.close(tabs.flatMap(tab => getNativeTabs(tab)));
+        // A tab whose save prompt was cancelled stays open, and so does its group.
+        if (tabs.every(tab => getNativeTabs(tab).length === 0)) {
+          this.treeDataProvider.removeGroup(group);
+        }
+      }),
     );
 
     this._register(
@@ -399,6 +548,21 @@ export class TabsView extends Disposable {
     );
 
     this._register(
+      vscode.workspace.onDidChangeTextDocument(e => {
+        // A program writing the file on disk makes VS Code reload a clean document, which fires
+        // this event too. Only a document that stays dirty has been changed by the user.
+        if (e.contentChanges.length > 0 && e.document.isDirty) {
+          this.stateExporter.recordEdit(e.document.uri.toString());
+        }
+      }),
+    );
+    this._register(
+      vscode.workspace.onDidSaveTextDocument(document => {
+        this.stateExporter.recordSave(document.uri.toString());
+      }),
+    );
+
+    this._register(
       vscode.window.tabGroups.onDidChangeTabs(e => {
         const openedTabsChanged = this.treeDataProvider.appendTabs(e.opened);
         const closedTabsChanged = this.treeDataProvider.closeTabs(e.closed);
@@ -412,7 +576,9 @@ export class TabsView extends Disposable {
         }
         if (openedTabsChanged || closedTabsChanged) {
           this.saveState(this.treeDataProvider.getState());
+          this.groupColorDecorationProvider.refresh();
         }
+        this.stateExporter.refresh();
       }),
     );
 
@@ -558,6 +724,89 @@ export class TabsView extends Disposable {
     );
   }
 
+  /** Handles `vscode://raddessi.tab-group/open?payload=<payload>`, as read by `parseOpenPayload`. */
+  private async handleUri(uri: vscode.Uri): Promise<void> {
+    if (uri.path !== '/open') {
+      void vscode.window.showErrorMessage(`Tab Group cannot handle the link path "${uri.path}".`);
+      return;
+    }
+
+    const request = parseOpenPayload(new URLSearchParams(uri.query).get('payload') ?? '');
+    if (!request) {
+      void vscode.window.showErrorMessage(
+        'Tab Group could not read the files to open from the link.',
+      );
+      return;
+    }
+    await this.addToGroup(request.group, request.paths);
+  }
+
+  /**
+   * Opens each file and moves its tab into the group at `groupPath` (a slash-separated string or
+   * a list of levels), creating any missing level. A file already open in another group moves.
+   */
+  private async addToGroup(
+    groupPath: string | readonly GroupPathLevel[],
+    files: ReadonlyArray<vscode.Uri | string>,
+  ): Promise<Group | undefined> {
+    const levels = typeof groupPath === 'string' ? groupPath.split('/') : groupPath;
+    if (!levels.some(level => getGroupPathLabel(level))) {
+      void vscode.window.showErrorMessage('Tab Group needs a group to add files to.');
+      return undefined;
+    }
+
+    const tabs: Tab[] = [];
+    const failedFiles: string[] = [];
+    for (const file of files) {
+      const fileUri = typeof file === 'string' ? toFileUri(file) : file;
+      if (!fileUri) {
+        failedFiles.push(`${String(file)} (not an absolute path)`);
+        continue;
+      }
+      try {
+        await vscode.commands.executeCommand('vscode.open', fileUri, { preview: false });
+      } catch (error) {
+        console.error('Failed to open file for tab group', error);
+      }
+
+      const nativeTab = this.findNativeTabForResource(fileUri);
+      if (nativeTab) {
+        this.treeDataProvider.appendTabs([nativeTab]);
+      }
+      const tab = nativeTab && this.treeDataProvider.getTab(nativeTab);
+      if (tab) {
+        tabs.push(tab);
+      } else {
+        failedFiles.push(fileUri.scheme === 'file' ? fileUri.fsPath : fileUri.toString());
+      }
+    }
+
+    if (failedFiles.length > 0) {
+      void vscode.window.showWarningMessage(`Tab Group could not open: ${failedFiles.join(', ')}.`);
+    }
+    if (tabs.length === 0) {
+      return undefined;
+    }
+
+    const group = this.treeDataProvider.addTabsToGroupPath(levels, tabs);
+    setContext(ContextKeys.AllCollapsed, this.treeDataProvider.isAllCollapsed());
+    return group;
+  }
+
+  private findNativeTabForResource(resource: vscode.Uri): vscode.Tab | undefined {
+    const key = resource.toString();
+    const matches = this.getNativeTabs().filter(nativeTab => {
+      const input = nativeTab.input;
+      return (
+        (input instanceof vscode.TabInputText ||
+          input instanceof vscode.TabInputCustom ||
+          input instanceof vscode.TabInputNotebook) &&
+        input.uri.toString() === key
+      );
+    });
+    return matches.find(nativeTab => nativeTab.isActive) ?? matches[0];
+  }
+
   private async sortTabs(direction: TabSortDirection, target?: TreeElement): Promise<void> {
     const group = target && isGroup(target) ? target : undefined;
     this.treeDataProvider.sortTabs(direction, group);
@@ -596,7 +845,7 @@ export class TabsView extends Disposable {
   }
 
   private async saveGroup(group: Group): Promise<void> {
-    await this.saveTabsAsGroup(group, group.children);
+    await this.saveTabsAsGroup(group, this.treeDataProvider.getDescendantTabs(group));
   }
 
   private async saveFolder(folder: Folder): Promise<void> {
@@ -610,6 +859,14 @@ export class TabsView extends Disposable {
       { id: `saved-folder:${folder.id}`, label: folder.label, colorId: '', collapsed: false },
       tabs,
     );
+  }
+
+  private getColorSwatch(color: GroupColorOption): { light: vscode.Uri; dark: vscode.Uri } {
+    const { light, dark } = getColorSwatchPaths(color);
+    return {
+      light: vscode.Uri.joinPath(this.extensionUri, light),
+      dark: vscode.Uri.joinPath(this.extensionUri, dark),
+    };
   }
 
   private collectFolderTabs(folder: Folder): Tab[] {
@@ -738,9 +995,11 @@ export class TabsView extends Disposable {
       ? this.treeDataProvider.getGroup(savedGroup.sourceGroupId)
       : undefined;
     const retainedTabIds =
-      sourceGroup?.children.flatMap(tab =>
-        getNativeTabs(tab).some(nativeTab => toSavedTab(nativeTab) === undefined) ? [tab.id] : [],
-      ) ?? [];
+      sourceGroup?.children
+        .filter(isTab)
+        .flatMap(tab =>
+          getNativeTabs(tab).some(nativeTab => toSavedTab(nativeTab) === undefined) ? [tab.id] : [],
+        ) ?? [];
     const restoredGroup = this.treeDataProvider.restoreGroup(
       tabs,
       {
@@ -905,7 +1164,17 @@ export class TabsView extends Disposable {
     }
 
     const group = this.treeDataProvider.getGroup(tab.groupId);
-    this.exclusiveHandle.run(() => selectTreeItem(view, tab, group?.collapsed ? group : undefined));
+    let hasCollapsedAncestor = false;
+    for (
+      let ancestor = group;
+      ancestor;
+      ancestor = this.treeDataProvider.getGroup(ancestor.parentId)
+    ) {
+      hasCollapsedAncestor ||= ancestor.collapsed;
+    }
+    this.exclusiveHandle.run(() =>
+      selectTreeItem(view, tab, hasCollapsedAncestor ? group : undefined),
+    );
   }
 
   private async setViewMode(view: vscode.TreeView<TreeElement>, viewMode: ViewMode): Promise<void> {
@@ -974,30 +1243,27 @@ export class TabsView extends Disposable {
   }
 
   private mergeState(jsonItems: Array<Tab | Group>, nativeTabs: vscode.Tab[]): Array<Tab | Group> {
-    const mergedTabs: Array<Tab | Group> = [];
+    // Keeps persisted items whose native tabs are still open, consuming each matched native tab.
+    const mergeItems = (items: Array<Tab | Group>): Array<Tab | Group> => {
+      const merged: Array<Tab | Group> = [];
+      for (const item of items) {
+        if (isGroup(item)) {
+          const children = mergeItems(item.children);
+          if (children.length > 0) {
+            merged.push({ ...item, children });
+          }
+          continue;
+        }
 
-    for (const jsonItem of jsonItems) {
-      if (jsonItem.type === TreeItemType.Tab) {
-        const nativeTab = this.findCorrespondingTab(nativeTabs, jsonItem);
+        const nativeTab = this.findCorrespondingTab(nativeTabs, item);
         if (nativeTab) {
-          mergedTabs.push(this.withNormalizedTabId(jsonItem, nativeTab));
+          merged.push(this.withNormalizedTabId(item, nativeTab));
           nativeTabs = this.removeNativeTab(nativeTabs, nativeTab);
         }
-      } else {
-        const children: Tab[] = [];
-        jsonItem.children.forEach(tab => {
-          const nativeTab = this.findCorrespondingTab(nativeTabs, tab);
-          if (nativeTab) {
-            children.push(this.withNormalizedTabId(tab, nativeTab));
-            nativeTabs = this.removeNativeTab(nativeTabs, nativeTab);
-          }
-        });
-
-        if (children.length > 0) {
-          mergedTabs.push({ ...jsonItem, children });
-        }
       }
-    }
+      return merged;
+    };
+    const mergedTabs = mergeItems(jsonItems);
 
     const tabMap: Record<string, Tab> = {}; // if there are same resources in multiple tab group, add only one
     nativeTabs.forEach(tab => {
@@ -1016,9 +1282,9 @@ export class TabsView extends Disposable {
   }
 
   private saveState(state: Array<Tab | Group>): void {
-    const snapshot = state.map(item =>
-      isGroup(item) ? { ...item, children: item.children.map(tab => ({ ...tab })) } : { ...item },
-    );
+    const copyItem = (item: Tab | Group): Tab | Group =>
+      isGroup(item) ? { ...item, children: item.children.map(copyItem) } : { ...item };
+    const snapshot = state.map(copyItem);
     void setContext(ContextKeys.HasGroups, snapshot.some(isGroup));
     void this.persist(
       () => this.workspaceStateStore.save(snapshot),

@@ -23,7 +23,7 @@ npm run package
 | `npm run lint`      | TypeScript style and static analysis.                                                                                                                                                                                                                                                                                                                |
 | `npm run test:unit` | Grouping, ungrouping, lifecycle, and pure utility behavior.                                                                                                                                                                                                                                                                                          |
 | `npm run compile`   | Strict TypeScript compilation.                                                                                                                                                                                                                                                                                                                       |
-| `npm run test:e2e`  | Extension-host smoke test for activation, List/Tree view switching, derived root and grouped folder trees, Recent Tabs, Saved Groups, root URI sorting across root and grouped tabs, group-name sorting, independent group URI sort controls, input-less system-tab listing and mixed snapshot filtering, plus webview and terminal-input rejection. |
+| `npm run test:e2e`  | Extension-host smoke test for activation, List/Tree view switching, derived root and grouped folder trees, Recent Tabs, Saved Groups, root URI sorting across root and grouped tabs, group-name sorting, group URI sorting, input-less system-tab listing and mixed snapshot filtering, plus webview and terminal-input rejection. |
 | `npm run package`   | Production VSIX build and package contents.                                                                                                                                                                                                                                                                                                          |
 
 On macOS, `test:e2e` uses the installed VS Code application when available. Set `VSCODE_TEST_EXECUTABLE` to an executable path on another platform, or set `VSCODE_TEST_DOWNLOAD=true` to use a downloaded runtime. On headless Linux, run the command through `xvfb-run -a npm run test:e2e`.
@@ -61,17 +61,44 @@ In a test repository with the separate review and required-check rulesets, verif
 - With **Group 1** and **Group 3** already used, create another group and confirm its default is **Group 2**. Remove **Group 1** and confirm surviving groups keep their names after reordering and reloading.
 - Confirm each tab appears exactly once in the tree.
 - Drag another root tab onto the group and confirm it joins that group.
+- Right-click a tab inside a nested group and use **Add to New Group...**. Confirm a new group appears in that tab's place, inside the same parent, holding the tab, and that the naming prompt is prefilled with **Group N**. Select a tab elsewhere as well and confirm both move into the new group. Repeat on a root tab and confirm the group appears at the root.
 - Drag a grouped tab onto the view background and confirm it returns to the root list.
 - Select a group, use the top-right **Change Group Color** action (or the group item action), choose a color, and confirm the colored group icon and color name update.
 - Name a group **1**, then try naming a new group **1** or entering the same name with surrounding spaces. Confirm the input reports **A group with this name already exists.** and requires a distinct name or cancellation.
 - Rename another group to **1** and confirm the same validation appears without changing either group or its saved snapshot. Keeping a group's own name should remain valid.
 - In List and Tree views, confirm distinctly named groups retain their own tabs and expand/collapse independently after reordering and reloading. Existing duplicate names from older workspace state are preserved until renamed to unique names.
 
+### Nested Groups
+
+- Drag a group onto a group with a different parent and confirm it appears as that group's last child. Drag a third group onto a tab inside the nested group and confirm it lands just before that tab.
+- Drag a group onto one of its siblings and confirm it moves to just before that sibling, both upwards and downwards, without nesting.
+- Use **Move to Group...** on a group and confirm the list shows every other group by its full path, leaves out the group and its subgroups, and moves the group to the end of the chosen group. Choose **Top level** and confirm it moves to the end of the top level. Select two groups and confirm both move.
+- Try to drag a group onto one of its own subgroups or tabs and confirm nothing changes.
+- Drag a nested group to the view background and confirm it moves to the end of the top level.
+- Name two groups the same under different parents and confirm both names are accepted. Try the same name for two siblings and confirm the duplicate-name message appears.
+- Use **Remove from Group** on a tab in a nested group and confirm it moves up one level, just after its group. Use **Ungroup** on a nested group and confirm its tabs and subgroups take its place.
+- Close the last file of a nested group and confirm the group and every parent left without a tab stay in the tree, collapsed, keeping their names and colors. Reopen a file into the group and confirm it reappears there.
+- Use **Close Grouped Tabs** on a parent group and confirm every tab beneath it closes and the group and its subgroups are removed. Use it on an empty group and confirm the group is removed. With a modified file in the group, cancel its save prompt and confirm the group stays.
+- Save a nested group and confirm the snapshot lists every tab beneath it.
+- Collapse a parent group, activate an editor tab inside a nested child, and confirm the path to it expands and the tab is selected.
+- Reload the window and confirm the nesting, order and collapsed state of every level are restored.
+- In Tree view, confirm subgroups appear inside their parent alongside its folder tree.
+
+### Group Colors On Editor Tabs
+
+- Group a text file and confirm its editor tab label shows the group color with no badge, and hovering the tab shows the group path.
+- Select a colored group and confirm its icon keeps the group color. Clear its color with **No color** and confirm the plain group icon appears.
+- Change the group color and confirm the editor tab updates. Move the file to a group with another color, then remove it from all groups, and confirm the tab follows each change.
+- Group a diff or Settings tab and confirm it stays undecorated.
+- Turn off `tabGroup.colorEditorTabs` and confirm every decoration disappears, then turn it back on.
+
 ### Tab And Group Actions
 
-- In both List and Tree views, right-click a grouped tab and confirm **Remove from Group** and **Close** appear. An ungrouped tab should offer **Close**, but not **Remove from Group**. Repeat using the keyboard context menu and confirm the existing hover buttons remain available.
+- In both List and Tree views, right-click a grouped tab and confirm **Remove from Group** and **Close** appear. An ungrouped tab should offer **Close**, but not **Remove from Group**. Repeat using the keyboard context menu. Hover a tab and confirm its row offers only **Add to Chat** and **Close**.
+- Type into a tab's file without saving, change the file on disk from a terminal, then choose **Reload from Disk** on the tab and confirm the editor shows the disk text and the unsaved mark is gone. Choose it on a tab without unsaved changes and confirm nothing happens.
 - Choose **Remove from Group** and confirm the tab returns to the root without closing its editor. Choose **Close** and confirm only that tab closes.
-- Right-click a live group and confirm **Rename Group**, **Ungroup**, and **Close Grouped Tabs** appear. Rename the group, then use **Ungroup** and confirm its tabs remain open at the root.
+- Hover a live group and confirm its row offers only **Change Group Color**, with Copilot Chat enabled too. Click the group's label and confirm it is selected without expanding or collapsing, then click its arrow and confirm it collapses.
+- Right-click a live group and confirm **Rename Group**, **Ungroup**, **Move to Group...**, both **Sort Group** directions, **Save Group...** and **Close Grouped Tabs** appear. Rename the group, then use **Ungroup** and confirm its tabs remain open at the root.
 - Create another group and use **Close Grouped Tabs**; confirm unrelated tabs remain open. Check the group menu before and after sorting its tabs so both sort directions retain these actions.
 - In **Recent Tabs**, confirm **Close** is available on right-click and hover. Confirm live-tab and live-group actions do not appear on directory rows or saved snapshots.
 
@@ -84,7 +111,7 @@ In a test repository with the separate review and required-check rulesets, verif
 - Confirm ordering changes without changing group membership.
 - Try to drop a root tab into a group and a grouped tab onto the root while sorting; confirm both drops are ignored.
 - Use the view-title ascending sort control to sort root tabs and every group's tabs by File URI A-Z, and root groups by name A-Z, then confirm it changes to the descending control and reverses all three orders on the next click.
-- Use a group sort control and confirm it sorts only that group's children and changes only that group's next-sort direction.
+- Use **Sort Group: A to Z** and **Sort Group: Z to A** from a group's context menu and confirm each sorts only that group's children, in its direction.
 - Sort one group, then confirm the view-title sort direction is unchanged and another group retains its own direction.
 - Run a root sort after changing a group direction and confirm every group control resets to the root's next-sort direction.
 - In the Saved Groups panel, use the sort control in both directions and confirm snapshots are ordered by name and the selected direction changes for the next click.
@@ -113,7 +140,7 @@ In a test repository with the separate review and required-check rulesets, verif
 - Expand the saved snapshot and confirm each saved file appears as a read-only child item.
 - Save two files with the same name from different folders and confirm their child items show the shortest distinguishing parent paths.
 - Remove one tab from the same live group, save it again, and confirm the existing snapshot updates its tab count instead of creating a second snapshot.
-- Close both native editor tabs and confirm the live group disappears from the Tabs view.
+- Close both native editor tabs and confirm the live group stays in the Tabs view, empty and collapsed.
 - Use the snapshot's folder action and confirm both files reopen in a group with the saved label, color, order, and collapsed state.
 - Add another restorable tab to that live group, restore the snapshot again, and confirm the extra tab returns to the root list while the restored group matches the snapshot.
 - Restore the snapshot when one of its files is already open and confirm the file is reused instead of duplicated.
